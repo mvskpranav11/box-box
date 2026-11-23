@@ -286,10 +286,12 @@ def test_capture_error_reported(qtbot):
 
 # ---------- Ask / agent ----------
 
-def _ask(r, qtbot, question):
+def _ask(r, qtbot, question, expect_text=None):
+    """Send a question and wait until its answer is shown (by text when given: robust under load)."""
     r.overlay.bubble.input.setText(question)
     QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled(), timeout=15000)
+    qtbot.waitUntil(lambda: r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled()
+                    and (expect_text is None or r.overlay.bubble.text == expect_text), timeout=15000)
     r.c.wait_for_workers()
     qtbot.wait(20)
 
@@ -324,9 +326,9 @@ def test_follow_up_keeps_history(qtbot, caplog):
     r = Rig(qtbot, llm=llm)
     r.select_box()
     r.c.on_chip(Chip.ASK)
-    _ask(r, qtbot, "what does this say?")
-    _ask(r, qtbot, "what does hola mean?")
-    assert r.overlay.bubble.text == "Hola means hello."
+    _ask(r, qtbot, "what does this say?", "It greets a friend.")
+    _ask(r, qtbot, "what does hola mean?", "Hola means hello.")
+    assert len(llm.calls) == 2
     assert [m["role"] for m in llm.calls[1]["messages"]] == ["system", "user", "assistant", "user"]
     assert "ANSWERING -> CHOOSING" in caplog.text
 
