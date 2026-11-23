@@ -1,0 +1,30 @@
+import logging
+
+from logging_setup import RedactingFormatter, redact, setup_logging
+
+
+def test_redact():
+    assert redact("key=sk-ant-api03-AbC_d-9 end") == "key=sk-ant-*** end"
+    assert redact("nothing here") == "nothing here"
+
+
+def test_formatter_redacts_args_and_traceback():
+    fmt = RedactingFormatter("%(message)s")
+    try:
+        raise ValueError("bad sk-ant-zzz")
+    except ValueError:
+        import sys
+        rec = logging.LogRecord("t", logging.ERROR, __file__, 1, "got %s", ("sk-ant-abc",), sys.exc_info())
+    out = fmt.format(rec)
+    assert "sk-ant-abc" not in out and "sk-ant-zzz" not in out
+    assert out.startswith("got sk-ant-***")
+
+
+def test_setup_logging_writes_redacted_file(isolated_home):
+    path = setup_logging()
+    logging.getLogger("x").info("using sk-ant-topsecret")
+    for h in logging.getLogger().handlers:
+        h.flush()
+    text = path.read_text()
+    assert "topsecret" not in text and "sk-ant-***" in text
+    logging.getLogger().handlers.clear()
