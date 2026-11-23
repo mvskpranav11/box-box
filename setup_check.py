@@ -237,6 +237,37 @@ def download_language_pack(source: str, target: str, progress: Callable[[int], N
     return f"Installed {source} → {target}"
 
 
+# ---------- speech model (Whisper) ----------
+
+WHISPER_REPO_URL = "https://huggingface.co/Systran/faster-whisper-base/resolve/main/"
+WHISPER_FILES = ("config.json", "tokenizer.json", "vocabulary.txt", "model.bin")  # model.bin last (largest)
+
+
+def speech_model_problem(present: bool) -> SetupProblem | None:
+    """A problem if the Whisper model has not been downloaded yet."""
+    if present:
+        return None
+    return SetupProblem("Speech model not downloaded",
+                        "Hold Space (or the mic button) once and BOX BOX will offer the one-time "
+                        "download (about 145 MB). Typing works without it.")
+
+
+def download_speech_model(dest: Path, progress: Callable[[int], None],
+                          should_stop: Callable[[], bool]) -> str:
+    """Download faster-whisper base into `dest` (certifi + progress). Returns a status line."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in WHISPER_FILES:
+        target = dest / name
+        if target.is_file():
+            continue
+        part = target.with_suffix(target.suffix + ".part")
+        report = progress if name == "model.bin" else (lambda _pct: None)
+        download_file(WHISPER_REPO_URL + name, part, report, should_stop)
+        part.replace(target)
+    log.info("Speech model downloaded to %s", dest)
+    return "Speech model ready"
+
+
 def format_report(report: SetupReport) -> str:
     """Human-readable message for a tray notification."""
     if report.ok:
@@ -270,12 +301,14 @@ class SetupCheckWorker(QThread):
         parent: Any = None,
         target_language: str | None = None,
         pairs_provider: Callable[[], set[tuple[str, str]]] = default_pairs_provider,
+        speech_model_present: Callable[[], bool] | None = None,
     ) -> None:
         super().__init__(parent)
         self._models = models
         self._client_factory = client_factory
         self._target = target_language
         self._pairs_provider = pairs_provider
+        self._speech_present = speech_model_present
 
     def run(self) -> None:
         """Thread body: build the client, check, emit."""
@@ -283,6 +316,10 @@ class SetupCheckWorker(QThread):
             report = check_setup(self._client_factory(), self._models)
             if self._target:
                 problem = language_pack_problem(self._target, self._pairs_provider())
+                if problem:
+                    report = SetupReport(report.problems + (problem,))
+            if self._speech_present is not None:
+                problem = speech_model_problem(self._speech_present())
                 if problem:
                     report = SetupReport(report.problems + (problem,))
         except Exception as exc:  # noqa: BLE001 - never crash the app from the checker

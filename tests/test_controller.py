@@ -94,7 +94,7 @@ class Rig:
     """Controller + real Overlay + fake engines, with hooks recorded."""
 
     def __init__(self, qtbot, permission=True, capture_error=None, ocr=None, translator=None,
-                 vision=None, download_error=None, llm=None):
+                 vision=None, download_error=None, llm=None, voice=None):
         self.qtbot, self.saved, self.copied, self.downloads, self.overlays = qtbot, [], [], [], []
         self.translator = translator or FakeTranslator()
         self.engines = Engines(ocr or FakeOcr([OcrBox("Hola amigo, ¿cómo estás hoy?", 100, 60, 300, 90)]),
@@ -122,7 +122,7 @@ class Rig:
             has_permission=lambda: permission, take_capture=take, make_overlay=make_overlay,
             on_selection=lambda c, sel: self.saved.append(sel),
             make_session=lambda cap, rect: Session(cap, rect, Settings(), self.engines, self.copied.append),
-            download_pack=download, after_download=lambda: None)
+            download_pack=download, after_download=lambda: None, **(voice or {}))
         self.c = Controller("X", services=services, mode=Mode.BOX)
         RIGS.append(self)
 
@@ -357,3 +357,152 @@ def test_agent_error_shown(qtbot):
     r.c.on_chip(Chip.ASK)
     _ask(r, qtbot, "what does this say?")
     assert "Ollama is not running" in r.overlay.bubble.text
+
+
+# ---------- voice (push-to-talk) ----------
+
+import numpy as np  # noqa: E402
+
+from voice_input import DIDNT_CATCH, NO_MIC, Heard  # noqa: E402
+
+
+class FakeRecorder:
+    def __init__(self, audio=None, start_error=None):
+        self.recording, self.starts, self.audio, self.start_error = False, 0, audio, start_error
+
+    def start(self):
+        if self.start_error:
+            raise self.start_error
+        self.recording, self.starts = True, self.starts + 1
+
+    def stop(self):
+        self.recording = False
+        return self.audio if self.audio is not None else np.full(16000, 0.1, np.float32)
+
+
+class FakeTranscriber:
+    def __init__(self, heard=Heard(text="translate this and copy it")):
+        self.heard, self.calls = heard, 0
+
+    def transcribe(self, audio, should_stop=lambda: False):
+        self.calls += 1
+        return self.heard
+
+
+def voice(recorder=None, transcriber=None, mic=True, model=True, download=None):
+    return {"recorder": recorder or FakeRecorder(), "transcriber": transcriber or FakeTranscriber(),
+            "mic_available": lambda: mic, "speech_model_present": lambda: model,
+            "download_speech_model": download}
+
+
+def _wait_heard(r, qtbot, step):
+    qtbot.waitUntil(lambda: r.overlay.bubble.step.text().startswith(step), timeout=5000)
+    r.c.wait_for_workers()
+
+
+def test_space_on_backdrop_records_and_fills_question_box(qtbot):
+    v = voice()
+    r = Rig(qtbot, voice=v)
+    r.select_box()
+    QTest.keyPress(r.overlay, Qt.Key.Key_Space)
+    b = r.overlay.bubble
+    assert v["recorder"].recording and b.step.text() == "Listening…" and b.input.isVisibleTo(b)
+    QTest.keyRelease(r.overlay, Qt.Key.Key_Space)
+    _wait_heard(r, qtbot, "Edit if needed")
+    assert b.input.text() == "translate this and copy it" and not v["recorder"].recording
+    assert r.c.state is State.CHOOSING  # not sent: editable first
+
+
+def test_spoken_question_can_be_edited_and_sent(qtbot):
+    llm = ScriptedProvider(["It says the train leaves at eight."])
+    r = Rig(qtbot, llm=llm, voice=voice(transcriber=FakeTranscriber(Heard(text="what does this say"))))
+    r.select_box()
+    r.overlay.chip_panel.buttons[Chip.ASK].click()
+    b = r.overlay.bubble
+    b.mic.pressed.emit()
+    b.mic.released.emit()
+    _wait_heard(r, qtbot, "Edit if needed")
+    b.input.setText(b.input.text() + "?")  # user edits
+    _ask(r, qtbot, b.input.text())
+    assert llm.calls[0]["messages"][-1]["content"] == "what does this say?"
+    assert b.text == "It says the train leaves at eight."
+
+
+def test_space_in_empty_box_talks_but_types_when_text_present(qtbot):
+    v = voice()
+    r = Rig(qtbot, voice=v)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    b = r.overlay.bubble
+    QTest.keyPress(b.input, Qt.Key.Key_Space)
+    assert v["recorder"].recording
+    QTest.keyRelease(b.input, Qt.Key.Key_Space)
+    _wait_heard(r, qtbot, "Edit if needed")
+    QTest.keyClick(b.input, Qt.Key.Key_Space)  # box has text now: a normal space
+    assert b.input.text().endswith(" ") and v["recorder"].starts == 1
+
+
+def test_autorepeat_starts_only_once(qtbot):
+    v = voice()
+    r = Rig(qtbot, voice=v)
+    r.select_box()
+    QTest.keyPress(r.overlay, Qt.Key.Key_Space)
+    r.c.start_talk()  # a repeat / second press while recording is ignored
+    assert v["recorder"].starts == 1
+
+
+def test_empty_audio_says_didnt_catch(qtbot):
+    r = Rig(qtbot, voice=voice(transcriber=FakeTranscriber(Heard(problem=DIDNT_CATCH))))
+    r.select_box()
+    r.c.start_talk()
+    r.c.stop_talk()
+    _wait_heard(r, qtbot, DIDNT_CATCH)
+    assert r.overlay.bubble.input.text() == ""
+
+
+def test_no_microphone_means_typing_only(qtbot):
+    v = voice(mic=False)
+    r = Rig(qtbot, voice=v)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    b = r.overlay.bubble
+    assert not b.mic.isEnabled() and b.mic.toolTip() == NO_MIC
+    QTest.keyClick(b.input, Qt.Key.Key_Space)
+    assert b.input.text() == " " and v["recorder"].starts == 0
+
+
+def test_esc_while_recording_stops_it(qtbot):
+    v = voice()
+    r = Rig(qtbot, voice=v)
+    r.select_box()
+    r.c.start_talk()
+    QTest.keyClick(r.overlay, Qt.Key.Key_Escape)
+    assert not v["recorder"].recording and r.c.state is State.IDLE and v["transcriber"].calls == 0
+
+
+def test_missing_speech_model_offers_download(qtbot):
+    present = [False]
+
+    def download(io):
+        io.progress(50)
+        present[0] = True
+        return "ok"
+
+    v = voice(model=False, download=download)
+    v["speech_model_present"] = lambda: present[0]
+    r = Rig(qtbot, voice=v)
+    r.select_box()
+    r.c.start_talk()
+    b = r.overlay.bubble
+    assert b.offer.text() == "Download speech model" and not v["recorder"].recording
+    b.offer.click()
+    _wait_heard(r, qtbot, "Speech model ready")
+    r.c.start_talk()
+    assert v["recorder"].recording
+
+
+def test_mic_start_error_reported(qtbot):
+    r = Rig(qtbot, voice=voice(recorder=FakeRecorder(start_error=OSError("device busy"))))
+    r.select_box()
+    r.c.start_talk()
+    assert "device busy" in r.overlay.bubble.step.text()

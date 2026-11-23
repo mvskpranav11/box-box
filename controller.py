@@ -4,6 +4,9 @@ IDLE -> SELECTING -> CHOOSING -> THINKING <-> ACTING -> ANSWERING -> IDLE
 Chip actions (no LLM): CHOOSING -> ACTING -> ANSWERING.
 Follow-ups / another chip: ANSWERING -> CHOOSING. Any state -> IDLE (Esc / click outside).
 
+Voice: hold Space / the mic -> record (state unchanged: CHOOSING or ANSWERING) -> release ->
+transcribe in a worker -> the transcript goes into the question box to edit and send with Enter.
+
 Flow: hotkey -> capture -> overlay (SELECTING) -> selection: OCR starts at once in a worker,
 chips appear (CHOOSING) -> chip: tool chain in a worker (ACTING), bubble shows step lines and
 the answer (ANSWERING). Ask / follow-up question: the agent runs in a worker and reports its
@@ -14,15 +17,16 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from agent import Agent, AgentResult
 from chips import ACTIONS, Chip, ChipOutcome
 from tools.base import Session
+from voice_input import MAX_RECORD_S, NO_MIC, Heard
 from workers import TaskIO, TaskWorker
 
 log = logging.getLogger(__name__)
@@ -69,6 +73,12 @@ class Services:
     make_session: Callable[[Any, Any], Session]  # (Capture, Rect | None) -> Session
     download_pack: Callable[[str, str, TaskIO], str]  # (source, target, io) -> status line
     after_download: Callable[[], None]  # e.g. reload Argos' language list
+    # Voice (Phase 5). None = voice off (e.g. in older tests).
+    recorder: Any = None  # voice_input.Recorder
+    transcriber: Any = None  # voice_input.Transcriber
+    mic_available: Callable[[], bool] = field(default=lambda: False)
+    speech_model_present: Callable[[], bool] = field(default=lambda: True)
+    download_speech_model: Callable[[TaskIO], str] | None = None
 
 
 class Controller(QObject):
@@ -96,6 +106,9 @@ class Controller(QObject):
         self._workers: set[TaskWorker] = set()
         self._offer_data: dict[str, Any] = {}
         self._wired_bubble: Any = None
+        self._record_timer = QTimer(self)
+        self._record_timer.setSingleShot(True)
+        self._record_timer.timeout.connect(self.stop_talk)
 
     # ----- state -----
 
@@ -155,6 +168,9 @@ class Controller(QObject):
         overlay = services.make_overlay(self._capture, self._mode)
         overlay.selected.connect(self._on_selected)
         overlay.cancelled.connect(self.cancel)
+        if hasattr(overlay, "talk_pressed"):
+            overlay.talk_pressed.connect(self.start_talk)
+            overlay.talk_released.connect(self.stop_talk)
         self._overlay = overlay
         overlay.present()
 
@@ -211,8 +227,92 @@ class Controller(QObject):
         if self._wired_bubble is not bubble:
             bubble.offer_clicked.connect(self._on_offer)
             bubble.question_submitted.connect(self.ask)
+            bubble.talk_pressed.connect(self.start_talk)
+            bubble.talk_released.connect(self.stop_talk)
+            services = self._services
+            voice_on = services is not None and services.recorder is not None and services.mic_available()
+            bubble.set_mic_available(voice_on, NO_MIC)
             self._wired_bubble = bubble
         return bubble
+
+    # ----- voice (push-to-talk) -----
+
+    def start_talk(self) -> None:
+        """Space / mic pressed: start recording (opens Ask if needed)."""
+        services = self._services
+        if (services is None or services.recorder is None or self._session is None
+                or self._state not in (State.CHOOSING, State.ANSWERING) or services.recorder.recording):
+            return
+        bubble = self._bubble()
+        bubble.show_input(focus=False)
+        if not services.mic_available():
+            bubble.set_step(NO_MIC)
+            return
+        if not services.speech_model_present():
+            bubble.set_step("The speech model is needed once (about 145 MB).")
+            self._offer_data = {}
+            bubble.show_offer("speech_model", "Download speech model")
+            return
+        try:
+            services.recorder.start()
+        except Exception as exc:  # noqa: BLE001 - device busy / PortAudio errors
+            log.exception("Could not start recording")
+            bubble.set_step(f"Couldn't use the microphone: {exc}")
+            return
+        bubble.set_recording(True)
+        bubble.set_step("Listening…")
+        self._record_timer.start(int(MAX_RECORD_S * 1000))
+
+    def stop_talk(self) -> None:
+        """Space / mic released (or 30 s passed): transcribe in a worker."""
+        services, session = self._services, self._session
+        if services is None or services.recorder is None or not services.recorder.recording:
+            return
+        self._record_timer.stop()
+        audio = services.recorder.stop()
+        bubble = self._bubble()
+        bubble.set_recording(False)
+        if session is None:
+            return
+        bubble.set_step("Transcribing…")
+        transcriber = services.transcriber
+        worker = self._start_task("transcribe", session,
+                                  lambda io: transcriber.transcribe(audio, session.should_stop))
+        worker.succeeded.connect(lambda heard: self._if_current(session, self._on_heard, heard))
+        worker.failed.connect(lambda msg: self._if_current(session, self._on_heard,
+                                                           Heard(problem=f"Transcription failed: {msg}")))
+
+    def _on_heard(self, heard: Heard) -> None:
+        bubble = self._bubble()
+        if heard.problem:
+            bubble.set_step(heard.problem)
+            bubble.input.setFocus()
+            return
+        bubble.set_question(heard.text)
+        bubble.set_step("Edit if needed, then press Enter")
+
+    def _download_speech_model(self) -> None:
+        services, session = self._services, self._session
+        if services is None or session is None or services.download_speech_model is None:
+            return
+        bubble = self._bubble()
+        bubble.set_progress(0)
+        bubble.set_step("Downloading the speech model…")
+        worker = self._start_task("speech-model", session, services.download_speech_model)
+        worker.progress.connect(lambda pct: self._if_current(session, bubble.set_progress, pct))
+        worker.succeeded.connect(lambda _m: self._if_current(session, self._after_speech_model))
+        worker.failed.connect(lambda msg: self._if_current(session, self._speech_model_failed, msg))
+
+    def _after_speech_model(self) -> None:
+        bubble = self._bubble()
+        bubble.set_progress(None)
+        bubble.set_step("Speech model ready — hold Space or the mic to talk")
+
+    def _speech_model_failed(self, msg: str) -> None:
+        bubble = self._bubble()
+        bubble.set_progress(None)
+        bubble.set_step(f"Download failed: {msg}")
+        bubble.show_offer("speech_model", "Retry download")
 
     # ----- Ask / agent -----
 
@@ -292,6 +392,8 @@ class Controller(QObject):
             self.on_chip(Chip.DESCRIBE)
         elif key == "download":
             self._download_missing(self._offer_data.get("missing", []))
+        elif key == "speech_model":
+            self._download_speech_model()
 
     def _download_missing(self, pairs: list[list[str]]) -> None:
         session, services, overlay = self._session, self._services, self._overlay
@@ -351,7 +453,11 @@ class Controller(QObject):
     # ----- cancel -----
 
     def cancel(self) -> None:
-        """Esc / click outside: stop workers, close the overlay, drop the session, go IDLE."""
+        """Esc / click outside: stop recording and workers, close the overlay, drop the session, go IDLE."""
+        self._record_timer.stop()
+        recorder = self._services.recorder if self._services is not None else None
+        if recorder is not None and recorder.recording:
+            recorder.stop()
         if self._session is not None:
             self._session.cancel()
         self._session = None

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QFrame,
@@ -41,6 +41,7 @@ QLineEdit { color: white; background: rgba(255, 255, 255, 22); border: 1px solid
             border-radius: 6px; padding: 5px 8px; font-size: 13px; }
 QLineEdit:disabled { color: rgba(255, 255, 255, 90); }
 QPushButton#mic:disabled { color: rgba(255, 255, 255, 70); }
+QPushButton#mic[recording="true"] { background: rgb(231, 76, 60); }
 QProgressBar { background: rgba(255, 255, 255, 30); border: none; border-radius: 4px;
                height: 8px; color: transparent; }
 QProgressBar::chunk { background: rgb(231, 76, 60); border-radius: 4px; }
@@ -94,6 +95,8 @@ class Bubble(QFrame):
     offer_clicked = Signal(str)  # offer key, e.g. "describe" or "download"
     copied = Signal(str)
     question_submitted = Signal(str)
+    talk_pressed = Signal()  # hold Space in an empty question box, or press the mic button
+    talk_released = Signal()
     resized = Signal()
 
     def __init__(self, parent: QWidget) -> None:
@@ -133,11 +136,14 @@ class Bubble(QFrame):
         self.input = QLineEdit()
         self.input.setPlaceholderText("Ask about this area…")
         self.input.returnPressed.connect(self._submit)
+        self.input.installEventFilter(self)
         self.mic = QPushButton("🎤")
         self.mic.setObjectName("mic")
-        self.mic.setEnabled(False)
-        self.mic.setToolTip("Voice input arrives in a later phase")
+        self.mic.setToolTip("Hold to talk (or hold Space in the empty box)")
         self.mic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.mic.pressed.connect(self.talk_pressed.emit)
+        self.mic.released.connect(self.talk_released.emit)
+        self._space_talking = False
         self._ask_row = QWidget()
         ask = QHBoxLayout(self._ask_row)
         ask.setContentsMargins(0, 2, 0, 0)
@@ -249,6 +255,42 @@ class Bubble(QFrame):
         self._fit()
         if focus:
             self.input.setFocus()
+
+    def set_mic_available(self, available: bool, reason: str = "") -> None:
+        """Grey out the mic (e.g. no microphone) with a tooltip explaining why."""
+        self.mic.setEnabled(available)
+        self.mic.setToolTip("Hold to talk (or hold Space in the empty box)" if available else reason)
+
+    def set_recording(self, recording: bool) -> None:
+        """Highlight the mic while recording."""
+        self.mic.setProperty("recording", "true" if recording else "false")
+        self.mic.style().unpolish(self.mic)
+        self.mic.style().polish(self.mic)
+
+    def set_question(self, text: str) -> None:
+        """Put a transcript in the question box for editing (Enter sends)."""
+        self._ask_row.show()
+        self.input.setText(text)
+        self.input.setFocus()
+        self.input.end(False)
+        self._fit()
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        """Space held in an EMPTY question box = push-to-talk; otherwise Space types a space."""
+        if obj is self.input and event.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            if event.key() == Qt.Key.Key_Space and self.mic.isEnabled():
+                if event.type() == QEvent.Type.KeyPress:
+                    if event.isAutoRepeat():
+                        return self._space_talking  # swallow repeats while talking
+                    if not self.input.text():
+                        self._space_talking = True
+                        self.talk_pressed.emit()
+                        return True
+                elif not event.isAutoRepeat() and self._space_talking:
+                    self._space_talking = False
+                    self.talk_released.emit()
+                    return True
+        return super().eventFilter(obj, event)
 
     def set_input_enabled(self, enabled: bool) -> None:
         self.input.setEnabled(enabled)

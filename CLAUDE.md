@@ -20,6 +20,7 @@ ollama pull qwen2.5:3b && ollama pull moondream
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 .venv/bin/python scripts/run_samples.py      # real OCR/Argos/moondream on samples/
 .venv/bin/python scripts/run_agent_eval.py   # real qwen agent on samples/
+.venv/bin/python scripts/run_voice_check.py  # real Whisper on `say` audio (macOS)
 ```
 - `BOX_BOX_HOME=<dir>` overrides `~/.box_box` (settings + logs) for dev/tests.
 - `OLLAMA_HOST=http://127.0.0.1:1` simulates "Ollama down" (the ollama client honours it).
@@ -51,6 +52,11 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   `unload_other_models`); `prompts.py` (system prompt, OCR ≤4000 chars, correction/final msgs);
   `agent.py` (loop + guards); bubble question box (Enter sends, mic disabled until Phase 5);
   controller `ask()` + `_apply_phase`; `scripts/run_agent_eval.py` (real qwen on samples).
+- Phase 5: `voice_input.py` (`Recorder` sounddevice at device rate → resample to 16 kHz,
+  `Transcriber` faster-whisper base int8 CPU local_files_only, pure helpers); push-to-talk in
+  bubble (mic press/hold, Space in EMPTY question box) and overlay (Space on backdrop);
+  controller `start_talk`/`stop_talk`/`_on_heard`; `setup_check` speech-model check + download;
+  `scripts/run_voice_check.py` (macOS `say` → real Whisper).
 
 ## Decisions
 - Settings: voice_reply, default_mode, hotkey, target_language ("English"),
@@ -138,6 +144,13 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   garbled them (found with samples/6_french_long_paragraph.png).
 - One Ollama model in memory: qwen and moondream unload the other (keep_alive=0) before running.
 - Session.history keeps user/assistant turns for follow-ups (same capture + OCR).
+- Voice: transcript goes into the question box (editable), never auto-sent. Space only records when
+  the question box is empty (or on the backdrop); with text present it types. Auto-repeat ignored;
+  30 s cap. Esc stops recording. All-zero audio = macOS mic permission denied → message.
+  Silence/short (<0.3 s, RMS < 0.003) or empty transcript → "Didn't catch that". No input device →
+  mic greyed out, typing only. Whisper model in ~/.box_box/models/whisper-base (~142 MB), loaded
+  once at startup if present; downloaded on demand from Hugging Face (certifi downloader).
+  PyAV 19 breaks faster-whisper's `decode_audio` (file input) — unused by the app.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -148,5 +161,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 2 (capture + overlay): approved.
 - Phase 3 (tools + chips, no LLM): approved.
 - Phase 4 (local agent): built; fixed "stuck on Thinking…" (long tool args); vision model now a
-  setting (default qwen2.5vl:3b). Awaiting approval.
+  setting (default qwen2.5vl:3b). Approved.
+- Phase 5 (voice input): built, awaiting user approval. `run_voice_check.py` passes.
   `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.

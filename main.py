@@ -7,6 +7,7 @@ import os
 import signal
 import sys
 from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QCursor, QDesktopServices, QGuiApplication
@@ -21,6 +22,7 @@ from tools.base import Engines, Session
 from tools.describe_image import OllamaVision
 from tools.read_text import OcrEngine
 from tools.translate import ArgosTranslator, resolve_language
+from voice_input import Recorder, Transcriber, has_microphone, whisper_model_dir, whisper_model_present
 from workers import TaskWorker
 from hotkey import Hotkey, HotkeyError, HotkeyListener, parse_hotkey
 from logging_setup import log_memory, setup_logging
@@ -30,6 +32,7 @@ from setup_check import (
     SetupCheckWorker,
     SetupReport,
     download_language_pack,
+    download_speech_model,
     format_report,
     required_models,
 )
@@ -127,6 +130,7 @@ class BoxBoxApp(QObject):
         self._settings = settings
         hotkey = resolve_hotkey(settings)
         self._clipboard = ClipboardBridge(self)
+        self._transcriber = Transcriber()
         self._translator = ArgosTranslator()
         self.engines = Engines(OcrEngine(), self._translator, OllamaVision(settings.vision_model),
                                OllamaProvider(settings.agent_model))
@@ -138,6 +142,11 @@ class BoxBoxApp(QObject):
             make_session=self._make_session,
             download_pack=lambda src, dst, io: download_language_pack(src, dst, io.progress, io.should_stop),
             after_download=self._translator.reload,
+            recorder=Recorder(),
+            transcriber=self._transcriber,
+            mic_available=has_microphone,
+            speech_model_present=whisper_model_present,
+            download_speech_model=self._download_speech_model,
         )
         self.controller = Controller(hotkey.display(), self, services, Mode(settings.default_mode))
         self.controller.problem.connect(lambda t, m: self.tray.notify(t, m, error=True))
@@ -151,6 +160,7 @@ class BoxBoxApp(QObject):
         self.tray.show()
         self._start_listener(hotkey)
         self._preload_ocr()
+        self._preload_whisper()
         self.run_setup_check(manual=False)
 
     def _preload_ocr(self) -> None:
@@ -160,6 +170,21 @@ class BoxBoxApp(QObject):
         self._ocr_loader.failed.connect(
             lambda msg: self.tray.notify("BOX BOX: OCR unavailable", msg, error=True))
         self._ocr_loader.start()
+
+    def _preload_whisper(self) -> None:
+        """Load the speech model once at startup (if downloaded), off the UI thread."""
+        if not whisper_model_present():
+            log.info("Speech model not downloaded yet; voice input will offer it")
+            return
+        self._whisper_loader = TaskWorker("whisper-load", lambda io: self._transcriber.load(), lambda: False, self)
+        self._whisper_loader.succeeded.connect(lambda _r: log_memory(log, "after Whisper load"))
+        self._whisper_loader.failed.connect(lambda msg: log.error("Whisper failed to load: %s", msg))
+        self._whisper_loader.start()
+
+    def _download_speech_model(self, io: Any) -> str:
+        status = download_speech_model(whisper_model_dir(), io.progress, io.should_stop)
+        self._transcriber.load()
+        return status
 
     def _make_session(self, cap: Capture, rect: Rect | None) -> Session:
         return Session(cap, rect, self._settings, self.engines, self._clipboard.copy)
@@ -207,7 +232,8 @@ class BoxBoxApp(QObject):
             return
         self.tray.set_setup_status("Ollama: checking…")
         self._checker = SetupCheckWorker(required_models(self._settings), parent=self,
-                                         target_language=resolve_language(self._settings.target_language))
+                                         target_language=resolve_language(self._settings.target_language),
+                                         speech_model_present=whisper_model_present)
         self._checker.finished_check.connect(lambda r: self._on_setup_checked(r, manual))
         self._checker.start()
 

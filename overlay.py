@@ -83,6 +83,8 @@ class Overlay(QWidget):
 
     selected = Signal(object)  # Selection
     cancelled = Signal()
+    talk_pressed = Signal()  # Space held on the backdrop after a selection (push-to-talk)
+    talk_released = Signal()
 
     def __init__(self, capture: Capture, mode: Mode = Mode.BOX) -> None:
         flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
@@ -228,6 +230,10 @@ class Overlay(QWidget):
         if key == Qt.Key.Key_Escape:
             self._cancel()
         elif self._locked is not None:
+            if key == Qt.Key.Key_Space:
+                if not event.isAutoRepeat():
+                    self.talk_pressed.emit()
+                return
             super().keyPressEvent(event)
         elif key == Qt.Key.Key_F:
             self._choose_full()
@@ -235,6 +241,12 @@ class Overlay(QWidget):
             self._set_mode(Mode.BOX)
         else:
             super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt API
+        if self._locked is not None and event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self.talk_released.emit()
+            return
+        super().keyReleaseEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if self._locked is not None:  # click on the backdrop = click outside chips/bubble

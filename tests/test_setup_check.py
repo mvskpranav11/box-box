@@ -161,3 +161,39 @@ def test_sentence_model_lang_fallback():
     assert sentence_model_lang("de", ["de", "en"]) == "de"
     assert sentence_model_lang("zt", ["zh-hant", "en"]) == "zh-hant"
     assert sentence_model_lang("xx", ["en"]) == "en"
+
+
+# ---------- speech model ----------
+
+def test_speech_model_problem():
+    from setup_check import speech_model_problem
+
+    assert speech_model_problem(True) is None
+    assert "145 MB" in speech_model_problem(False).fix
+
+
+def test_download_speech_model_uses_our_downloader(tmp_path, monkeypatch):
+    import setup_check
+
+    got = []
+
+    def fake_download(url, dest, progress, should_stop):
+        got.append(url.rsplit("/", 1)[1])
+        progress(100)
+        dest.write_bytes(b"x")
+
+    monkeypatch.setattr(setup_check, "download_file", fake_download)
+    (tmp_path / "config.json").write_text("{}")  # already there: skipped
+    pct = []
+    assert setup_check.download_speech_model(tmp_path, pct.append, lambda: False) == "Speech model ready"
+    assert got == ["tokenizer.json", "vocabulary.txt", "model.bin"] and pct == [100]
+    assert (tmp_path / "model.bin").is_file() and not list(tmp_path.glob("*.part"))
+
+
+def test_worker_reports_missing_speech_model(qtbot):
+    worker = SetupCheckWorker(REQUIRED, client_factory=lambda: FakeClient(["qwen2.5:3b", "moondream"]),
+                              speech_model_present=lambda: False)
+    with qtbot.waitSignal(worker.finished_check, timeout=3000) as blocker:
+        worker.start()
+    worker.wait()
+    assert [p.title for p in blocker.args[0].problems] == ["Speech model not downloaded"]
