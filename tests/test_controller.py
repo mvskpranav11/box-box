@@ -597,3 +597,51 @@ def test_no_speaker_hides_toggle(qtbot):
     r.select_box()
     r.c.on_chip(Chip.ASK)
     assert not r.overlay.bubble.voice.isVisibleTo(r.overlay.bubble)
+
+
+# ---------- error cases (Phase 7 audit) ----------
+
+from controller import is_setup_error  # noqa: E402
+
+
+def test_is_setup_error():
+    assert is_setup_error("Something went wrong: Ollama is not running. Open the Ollama app and try again.")
+    assert is_setup_error("describe_image failed: Model qwen2.5vl:3b is not installed. Run: ollama pull qwen2.5vl:3b")
+    assert is_setup_error("Ollama stopped responding. Open the Ollama app and try again.")
+    assert not is_setup_error("The train leaves at eight.")
+
+
+def test_ollama_down_during_ask_notifies_setup(qtbot):
+    class Down(ScriptedProvider):
+        def chat_stream(self, messages, tools, should_stop, on_status=None):
+            raise RuntimeError("Ollama is not running. Open the Ollama app and try again.")
+            yield
+
+    r = Rig(qtbot, llm=Down([]))
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    with qtbot.waitSignal(r.c.problem, timeout=5000) as blocker:
+        r.overlay.bubble.input.setText("what does this say?")
+        QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
+    assert blocker.args[0] == "BOX BOX: setup needed" and "Ollama is not running" in r.overlay.bubble.text
+    r.c.wait_for_workers()
+
+
+def test_missing_vision_model_during_describe_notifies_setup(qtbot):
+    err = RuntimeError("Model qwen2.5vl:3b is not installed. Run: ollama pull qwen2.5vl:3b")
+    r = Rig(qtbot, vision=FakeVision(error=err))
+    r.select_box()
+    with qtbot.waitSignal(r.c.problem, timeout=5000) as blocker:
+        r.c.on_chip(Chip.DESCRIBE)
+    assert "ollama pull qwen2.5vl:3b" in blocker.args[1]
+    r.c.wait_for_workers()
+
+
+def test_failing_ocr_reported_not_crash(qtbot):
+    def boom(image):
+        raise RuntimeError("onnxruntime exploded")
+
+    r = Rig(qtbot, ocr=FakeOcr(fn=boom))
+    r.select_box()
+    r.chip(Chip.COPY)
+    assert "onnxruntime exploded" in r.overlay.bubble.text and r.c.state is State.ANSWERING

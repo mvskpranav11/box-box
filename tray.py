@@ -33,9 +33,10 @@ def make_tray_icon() -> QIcon:
 
 
 class Tray(QObject):
-    """Tray icon with: hotkey line, setup line, Voice reply, Hotkey…, Check setup, Quit."""
+    """Tray icon with: hotkey line, setup line, Voice reply, Settings…, Setup…, Quit."""
 
-    setup_check_requested = Signal()
+    setup_check_requested = Signal()  # "Setup…" (checklist window)
+    settings_requested = Signal()
     voice_reply_toggled = Signal(bool)
     hotkey_changed = Signal(object)  # Hotkey
     quit_requested = Signal()
@@ -57,8 +58,8 @@ class Tray(QObject):
         self._voice.setCheckable(True)
         self._voice.toggled.connect(self.voice_reply_toggled.emit)
         self._menu.addAction(self._voice)
-        self._menu.addAction("Hotkey…", lambda: self.open_hotkey_setting())
-        self._menu.addAction("Check setup", self.setup_check_requested.emit)
+        self._menu.addAction("Settings…", self.settings_requested.emit)
+        self._menu.addAction("Setup…", self.setup_check_requested.emit)
         self._menu.addSeparator()
         self._menu.addAction("Quit BOX BOX", self.quit_requested.emit)
         self.icon.setContextMenu(self._menu)

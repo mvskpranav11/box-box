@@ -27,8 +27,13 @@ from workers import TaskWorker
 from hotkey import Hotkey, HotkeyError, HotkeyListener, parse_hotkey
 from logging_setup import log_memory, setup_logging
 from overlay import Mode, Overlay, Selection
+from settings_window import SettingsWindow
 from setup_check import (
     OLLAMA_TIMEOUT_S,
+    gather_facts,
+    installed_model_names,
+    pull_model,
+    setup_items,
     SetupCheckWorker,
     SetupReport,
     download_language_pack,
@@ -36,6 +41,7 @@ from setup_check import (
     format_report,
     required_models,
 )
+from setup_window import SetupWindow
 from tray import Tray
 from tts import Speaker
 
@@ -125,8 +131,10 @@ def make_overlay(cap: Capture, mode: Mode | None) -> Overlay:
 class BoxBoxApp(QObject):
     """Wires settings, tray, hotkey listener and controller together."""
 
-    def __init__(self, app: QApplication, settings: Settings) -> None:
+    def __init__(self, app: QApplication, settings: Settings, first_run: bool = False) -> None:
         super().__init__()
+        self._first_run = first_run
+        self._setup_window: SetupWindow | None = None
         self._app = app
         self._settings = settings
         hotkey = resolve_hotkey(settings)
@@ -154,10 +162,11 @@ class BoxBoxApp(QObject):
         self.controller = Controller(hotkey.display(), self, services, Mode(settings.default_mode),
                                      voice_reply=settings.voice_reply)
         self.controller.voice_reply_changed.connect(self._save_voice_reply)
-        self.controller.problem.connect(lambda t, m: self.tray.notify(t, m, error=True))
+        self.controller.problem.connect(self._on_problem)
         self.controller.permission_missing.connect(self._on_permission_missing)
         self.tray = Tray(hotkey, self)
-        self.tray.setup_check_requested.connect(lambda: self.run_setup_check(manual=True))
+        self.tray.setup_check_requested.connect(self.open_setup_window)
+        self.tray.settings_requested.connect(self.open_settings)
         self.tray.hotkey_changed.connect(self._apply_hotkey)
         self.tray.quit_requested.connect(self.quit)
         self.tray.set_voice_reply(settings.voice_reply)
@@ -177,6 +186,66 @@ class BoxBoxApp(QObject):
         self._ocr_loader.failed.connect(
             lambda msg: self.tray.notify("BOX BOX: OCR unavailable", msg, error=True))
         self._ocr_loader.start()
+
+    # ----- windows -----
+
+    def _on_problem(self, title: str, message: str) -> None:
+        self.tray.notify(title, message, error=True)
+        if "setup needed" in title:
+            self.open_setup_window()
+
+    def open_setup_window(self) -> None:
+        """The first-run / Setup… checklist (non-modal)."""
+        if self._setup_window is None:
+            import ollama
+
+            self._setup_window = SetupWindow(
+                gather=lambda: setup_items(gather_facts(self._settings)),
+                actions={
+                    "pull": lambda model, io: pull_model(ollama.Client(), model, io.progress, io.should_stop),
+                    "speech": lambda _arg, io: self._download_speech_model(io),
+                    "pack": self._setup_download_pack,
+                })
+            self._setup_window.finished_downloads.connect(lambda: self.run_setup_check(manual=False))
+        self._setup_window.show()
+        self._setup_window.raise_()
+        self._setup_window.activateWindow()
+        self._setup_window.refresh()
+
+    def _setup_download_pack(self, pair: str, io: Any) -> str:
+        source, target = pair.split("-", 1)
+        status = download_language_pack(source, target, io.progress, io.should_stop)
+        self._translator.reload()
+        return status
+
+    def open_settings(self) -> None:
+        """Settings… : edit and apply live."""
+        import ollama
+
+        def installed() -> list[str]:
+            return installed_model_names(ollama.Client(timeout=2).list())
+
+        window = SettingsWindow(self._settings, installed)
+        if window.exec() and window.result_settings is not None:
+            self.apply_settings(window.result_settings)
+
+    def apply_settings(self, new: Settings) -> None:
+        """Apply changed settings now (hotkey, models, voice) and save them."""
+        old = Settings(**{f: getattr(self._settings, f) for f in self._settings.__dataclass_fields__})
+        for name in self._settings.__dataclass_fields__:
+            setattr(self._settings, name, getattr(new, name))  # sessions share this object
+        if new.hotkey != old.hotkey:
+            self._apply_hotkey(parse_hotkey(new.hotkey))
+        self.engines.llm.model = new.agent_model
+        self.engines.vision.model = new.vision_model
+        self.controller.set_voice_reply(new.voice_reply)
+        self.tray.set_voice_reply(new.voice_reply)
+        self.controller.mode = Mode(new.default_mode)
+        save_settings(self._settings)
+        log.info("Settings saved")
+        if (new.agent_model, new.vision_model, new.target_language) != \
+                (old.agent_model, old.vision_model, old.target_language):
+            self.run_setup_check(manual=False)
 
     def _tray_voice_reply(self, on: bool) -> None:
         self.controller.set_voice_reply(on)
@@ -262,11 +331,16 @@ class BoxBoxApp(QObject):
             self.tray.set_setup_status("Ollama: ready")
             if manual:
                 self.tray.notify("BOX BOX: setup OK", message)
+            if self._first_run:
+                self._first_run = False
+                self.open_setup_window()  # first launch: show the checklist (permissions etc.)
             return
         for problem in report.problems:
             log.warning("Setup problem: %s. Fix: %s", problem.title, problem.fix)
         self.tray.set_setup_status(f"Ollama: {report.problems[0].title.lower()}")
         self.tray.notify("BOX BOX: setup needed", message, error=True)
+        self._first_run = False
+        self.open_setup_window()
 
     def quit(self) -> None:
         """Stop the listener and workers, hide the tray and exit the event loop."""
@@ -278,6 +352,8 @@ class BoxBoxApp(QObject):
             self._checker.wait(int(OLLAMA_WAIT_MS))
         self.controller.cancel()
         self._speaker.stop()
+        if self._setup_window is not None:
+            self._setup_window.close()
         self.controller.wait_for_workers(2000)
         self.tray.hide()
         self._app.quit()
@@ -300,10 +376,11 @@ def main() -> int:
         return 1
 
     settings = load_settings()
-    if not settings_path().exists():
+    first_run = not settings_path().exists()
+    if first_run:
         save_settings(settings)
 
-    box_box = BoxBoxApp(app, settings)
+    box_box = BoxBoxApp(app, settings, first_run)
     sigint_timer = install_sigint_handler(box_box.quit)  # noqa: F841 - keep alive
     log.info("Ready. Press %s.", parse_hotkey(settings.hotkey).display())
     return app.exec()

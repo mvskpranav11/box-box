@@ -268,6 +268,135 @@ def download_speech_model(dest: Path, progress: Callable[[int], None],
     return "Speech model ready"
 
 
+# ---------- first-run checklist (setup window) ----------
+
+MAC_PANES = {
+    "accessibility": "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    "input": "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
+    "screen": "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+    "microphone": "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+}
+MODEL_SIZES = {"qwen2.5:3b": "1.9 GB", "qwen2.5vl:3b": "3.2 GB", "moondream": "1.7 GB"}
+
+
+@dataclass(frozen=True)
+class SetupItem:
+    """One row of the setup checklist. ok=None means "can't tell yet"."""
+
+    key: str
+    label: str
+    ok: bool | None
+    detail: str
+    action: str = ""  # "url:<url>", "pull:<model>", "speech", "pack:<target>", "panes:<a>,<b>"
+    action_label: str = ""
+
+
+@dataclass(frozen=True)
+class SetupFacts:
+    """Everything the checklist needs, gathered off the UI thread (or faked in tests)."""
+
+    ollama_ok: bool
+    installed_models: tuple[str, ...]
+    agent_model: str
+    vision_model: str
+    target: str  # Argos language code
+    target_name: str
+    pairs: frozenset[tuple[str, str]]
+    speech_present: bool
+    is_mac: bool
+    accessibility: bool | None = None
+    screen_recording: bool | None = None
+
+
+def model_item(key: str, label: str, model: str, facts: SetupFacts) -> SetupItem:
+    if not facts.ollama_ok:
+        return SetupItem(key, label, None, f"{model}: start Ollama first")
+    if not missing_models([model], facts.installed_models):
+        return SetupItem(key, label, True, f"{model} installed")
+    size = MODEL_SIZES.get(model) or MODEL_SIZES.get(model.split(":")[0], "")
+    return SetupItem(key, label, False, f"{model} is not installed" + (f" ({size})" if size else ""),
+                     f"pull:{model}", "Download")
+
+
+def setup_items(facts: SetupFacts) -> list[SetupItem]:
+    """The checklist rows, in the order the user should fix them."""
+    items = [
+        SetupItem("ollama", "Ollama", True, "Running") if facts.ollama_ok else
+        SetupItem("ollama", "Ollama", False, "Not running. Open the Ollama app, or install it.",
+                  f"url:{OLLAMA_DOWNLOAD_URL}", "Get Ollama"),
+        model_item("agent_model", "Agent model", facts.agent_model, facts),
+        model_item("vision_model", "Image model", facts.vision_model, facts),
+    ]
+    if can_translate_into(facts.target, set(facts.pairs)):
+        items.append(SetupItem("language", "Translation", True, f"Can translate into {facts.target_name}"))
+    else:
+        items.append(SetupItem("language", "Translation", False,
+                               f"No language pack into {facts.target_name} yet (60–300 MB each)",
+                               f"pack:{facts.target}", "Choose language…"))
+    items.append(SetupItem("speech", "Speech model", True, "Whisper base ready") if facts.speech_present else
+                 SetupItem("speech", "Speech model", False, "Not downloaded (about 145 MB). Typing works without it.",
+                           "speech", "Download"))
+    if facts.is_mac:
+        items += [
+            SetupItem("hotkey_permission", "Hotkey permission", facts.accessibility,
+                      "Accessibility + Input Monitoring allowed" if facts.accessibility else
+                      "Allow the app you start BOX BOX from (e.g. Terminal) in Accessibility AND "
+                      "Input Monitoring, then restart BOX BOX.",
+                      "" if facts.accessibility else "panes:accessibility,input", "Open Settings"),
+            SetupItem("screen_permission", "Screen Recording", facts.screen_recording,
+                      "Allowed" if facts.screen_recording else
+                      "Allow the app you start BOX BOX from in Screen Recording, then restart BOX BOX.",
+                      "" if facts.screen_recording else "panes:screen", "Open Settings"),
+            SetupItem("mic_permission", "Microphone", None,
+                      "macOS asks the first time you hold Space to talk.", "panes:microphone", "Open Settings"),
+        ]
+    return items
+
+
+def setup_complete(items: list[SetupItem]) -> bool:
+    """True when nothing is marked as a problem (unknowns don't block)."""
+    return all(item.ok is not False for item in items)
+
+
+def pull_model(client: Any, model: str, progress: Callable[[int], None],
+               should_stop: Callable[[], bool]) -> str:
+    """`ollama pull` with percent progress (largest layer). Returns a status line."""
+    for part in client.pull(model, stream=True):
+        if should_stop():
+            raise InterruptedError("Download cancelled")
+        total, done = getattr(part, "total", None), getattr(part, "completed", None)
+        if total and done is not None:
+            progress(int(done * 100 / total))
+    log.info("Pulled model %s", model)
+    return f"{model} installed"
+
+
+def gather_facts(settings: Settings, client_factory: Callable[[], OllamaLister] | None = None) -> SetupFacts:
+    """Collect the checklist facts (blocking: run in a worker)."""
+    import sys
+
+    client_factory = client_factory or default_client_factory
+    from tools.translate import language_name, resolve_language
+    from voice_input import whisper_model_present
+
+    try:
+        installed = tuple(installed_model_names(client_factory().list()))
+        ollama_ok = True
+    except Exception:  # noqa: BLE001 - any failure = Ollama not usable
+        installed, ollama_ok = (), False
+    target = resolve_language(settings.target_language) or "en"
+    is_mac = sys.platform == "darwin"
+    accessibility = screen = None
+    if is_mac:
+        from capture import has_screen_capture_permission
+        from hotkey import accessibility_trusted
+
+        accessibility, screen = accessibility_trusted(), has_screen_capture_permission()
+    return SetupFacts(ollama_ok, installed, settings.agent_model, settings.vision_model, target,
+                      language_name(target), frozenset(default_pairs_provider()), whisper_model_present(),
+                      is_mac, accessibility, screen)
+
+
 def format_report(report: SetupReport) -> str:
     """Human-readable message for a tray notification."""
     if report.ok:

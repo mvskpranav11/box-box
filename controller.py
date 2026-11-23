@@ -83,6 +83,14 @@ class Services:
     speaker: Any = None  # tts.Speaker (Phase 6); None = no spoken reply
 
 
+SETUP_ERROR_MARKERS = ("Ollama is not running", "Ollama stopped responding", "is not installed. Run: ollama pull")
+
+
+def is_setup_error(text: str) -> bool:
+    """True for answers that mean Ollama or a model is missing (the fix is in Setup)."""
+    return any(marker in text for marker in SETUP_ERROR_MARKERS)
+
+
 class Controller(QObject):
     """Owns the current state and the current capture session."""
 
@@ -127,6 +135,10 @@ class Controller(QObject):
     def mode(self) -> Any:
         """Last-used selection mode (preselected next time)."""
         return self._mode
+
+    @mode.setter
+    def mode(self, value: Any) -> None:
+        self._mode = value
 
     @property
     def session(self) -> Session | None:
@@ -438,6 +450,8 @@ class Controller(QObject):
         bubble.set_text(result.text)
         bubble.set_payload(result.text)
         bubble.set_input_enabled(True)
+        if is_setup_error(result.text):
+            self.problem.emit("BOX BOX: setup needed", result.text)
         self._speak_final(result.text, copied=result.copied)
         self._overlay.chip_panel.set_busy(False)
 
@@ -452,7 +466,9 @@ class Controller(QObject):
             self.transition(State.ANSWERING)
         bubble = self._overlay.bubble
         bubble.set_progress(None)
-        bubble.set_text(outcome.text)  # final text (streamed answers are trimmed to a full sentence)
+        bubble.set_text(outcome.text)
+        if is_setup_error(outcome.text):
+            self.problem.emit("BOX BOX: setup needed", outcome.text)  # final text (streamed answers are trimmed to a full sentence)
         bubble.set_step(outcome.step)
         bubble.set_payload(outcome.payload)
         self._speak_final(outcome.text, copied=outcome.step == "Copied")

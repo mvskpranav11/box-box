@@ -24,6 +24,7 @@ MAX_TOKENS = 160
 # moondream (via Ollama) returns an empty answer for most specific questions ("What model of car
 # is this?", "What color is the house?"); a reply shorter than this falls back to DEFAULT_PROMPT.
 MIN_ANSWER_WORDS = 4
+OLLAMA_STOPPED = "Ollama stopped responding. Open the Ollama app and try again."
 
 
 def is_moondream(model: str) -> bool:
@@ -58,6 +59,10 @@ class OllamaVision:
     def model(self) -> str:
         return self._model
 
+    @model.setter
+    def model(self, name: str) -> None:
+        self._model = name
+
     def _client(self) -> Any:
         if self._client_factory is not None:
             return self._client_factory()
@@ -90,6 +95,12 @@ class OllamaVision:
                     on_token(token)
         except ConnectionError as exc:
             raise RuntimeError("Ollama is not running. Open the Ollama app and try again.") from exc
+        except Exception as exc:  # noqa: BLE001 - mid-stream network errors (httpx) -> clear message
+            import httpx
+
+            if isinstance(exc, httpx.HTTPError):
+                raise RuntimeError(OLLAMA_STOPPED) from exc
+            raise
         except ollama.ResponseError as exc:
             if exc.status_code == 404:
                 raise RuntimeError(f"Model {self._model} is not installed. Run: ollama pull {self._model}") from exc

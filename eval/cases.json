@@ -1,0 +1,443 @@
+{
+  "_about": "BOX BOX eval set. Each case: image (+ rect in logical px, or null = full screen), an action (copy | translate | describe | ask with questions), and expectations. 'optional' cases are skipped when the image is missing; 'quality_only' cases are reported but don't count as failures.",
+  "defaults": {
+    "screen": [
+      800,
+      500
+    ],
+    "scale": 2
+  },
+  "cases": [
+    {
+      "id": "1_english_paragraph-copy",
+      "image": "samples/1_english_paragraph.png",
+      "rect": [
+        30,
+        110,
+        520,
+        100
+      ],
+      "action": "copy",
+      "expect": {
+        "clipboard_similar": "The library opens at nine in the morning.\nStudents can borrow up to five books at once.\nPlease return them within two weeks.",
+        "clipboard_writes": 1
+      }
+    },
+    {
+      "id": "1_english_paragraph-translate",
+      "image": "samples/1_english_paragraph.png",
+      "rect": [
+        30,
+        110,
+        520,
+        100
+      ],
+      "action": "translate",
+      "expect": {
+        "language": "en",
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "1_english_paragraph-describe",
+      "image": "samples/1_english_paragraph.png",
+      "rect": [
+        30,
+        110,
+        520,
+        100
+      ],
+      "action": "describe",
+      "expect": {
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "2_spanish_text-copy",
+      "image": "samples/2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "action": "copy",
+      "expect": {
+        "clipboard_similar": "El tren sale a las ocho de la mañana.\nPor favor, compre su billete en la estación.\nGracias por viajar con nosotros.",
+        "clipboard_writes": 1
+      }
+    },
+    {
+      "id": "2_spanish_text-translate",
+      "image": "samples/2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "action": "translate",
+      "expect": {
+        "language": "es",
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "2_spanish_text-describe",
+      "image": "samples/2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "action": "describe",
+      "expect": {
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "3_french_menu-copy",
+      "image": "samples/3_french_menu.png",
+      "rect": [
+        100,
+        20,
+        600,
+        320
+      ],
+      "action": "copy",
+      "expect": {
+        "clipboard_similar": "Menu du jour\nSoupe à l'oignon 7 €\nSalade niçoise 12 €\nPoulet rôti aux herbes 18 €\nTarte aux pommes 6 €",
+        "clipboard_writes": 1
+      }
+    },
+    {
+      "id": "3_french_menu-translate",
+      "image": "samples/3_french_menu.png",
+      "rect": [
+        100,
+        20,
+        600,
+        320
+      ],
+      "action": "translate",
+      "expect": {
+        "language": "fr",
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "3_french_menu-describe",
+      "image": "samples/3_french_menu.png",
+      "rect": [
+        100,
+        20,
+        600,
+        320
+      ],
+      "action": "describe",
+      "expect": {
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "4_two_columns-copy",
+      "image": "samples/4_two_columns.png",
+      "rect": null,
+      "action": "copy",
+      "expect": {
+        "clipboard_similar": "Solar panels turn sunlight\ninto electricity for homes\nand small businesses.\nWind turbines work best\non open hills and coasts\nwhere the air moves fast.",
+        "clipboard_writes": 1
+      }
+    },
+    {
+      "id": "4_two_columns-translate",
+      "image": "samples/4_two_columns.png",
+      "rect": null,
+      "action": "translate",
+      "expect": {
+        "language": "en",
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "4_two_columns-describe",
+      "image": "samples/4_two_columns.png",
+      "rect": null,
+      "action": "describe",
+      "expect": {
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "5_picture_no_text-copy",
+      "image": "samples/5_picture_no_text.png",
+      "rect": [
+        150,
+        130,
+        600,
+        300
+      ],
+      "action": "copy",
+      "expect": {
+        "no_text": true
+      }
+    },
+    {
+      "id": "5_picture_no_text-describe",
+      "image": "samples/5_picture_no_text.png",
+      "rect": [
+        150,
+        130,
+        600,
+        300
+      ],
+      "action": "describe",
+      "expect": {
+        "answer_not_empty": true,
+        "contains_any": [
+          "house",
+          "home",
+          "building",
+          "sun",
+          "roof",
+          "sky"
+        ]
+      }
+    },
+    {
+      "id": "6_french_long_paragraph-copy",
+      "image": "samples/6_french_long_paragraph.png",
+      "rect": [
+        20,
+        10,
+        760,
+        440
+      ],
+      "action": "copy",
+      "expect": {
+        "clipboard_similar": "Autrefois quand j'entendais parler des joies naïves de l'enfance,\ndes étourderies de cet âge, du bonheur de la première jeunesse,\nle seul véritable de la vie, mon coeur se serrait. Je n'ai rien\nconnu de tout cela; et bien plus cet âge a été pour moi une époque\ncontinue de malheur, et de haine, et de désirs de vengeance\ntoujours impuissants. Tout mon malheur peut se résumer en deux\nmots: jamais on ne m'a permis de parler à un enfant de mon âge.\nEt mes parents, s'ennuyant beaucoup par suite de leur séparation\nde toute société, m'honoraient d'une attention continue. Pour ces\ndeux causes, à cette époque de la vie si gaie pour les autres\nenfants, j'étais méchant, sombre, déraisonnable, esclave en un mot,\ndans le pire sens du mot, et peu à peu je pris les sentiments de\ncet état. Le peu de bonheur que je pouvais accrocher était\npréservé par le mensonge.",
+        "clipboard_writes": 1
+      }
+    },
+    {
+      "id": "6_french_long_paragraph-translate",
+      "image": "samples/6_french_long_paragraph.png",
+      "rect": [
+        20,
+        10,
+        760,
+        440
+      ],
+      "action": "translate",
+      "expect": {
+        "language": "fr",
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "6_french_long_paragraph-describe",
+      "image": "samples/6_french_long_paragraph.png",
+      "rect": [
+        20,
+        10,
+        760,
+        440
+      ],
+      "action": "describe",
+      "expect": {
+        "answer_not_empty": true
+      }
+    },
+    {
+      "id": "2_spanish_text-ask-translate_this_and_copy_it",
+      "image": "samples/2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "action": "ask",
+      "questions": [
+        "translate this and copy it"
+      ],
+      "expect": {
+        "tools": [
+          "translate",
+          "copy_to_clipboard"
+        ],
+        "clipboard_contains": "train",
+        "clipboard_lacks": "tren"
+      }
+    },
+    {
+      "id": "1_english_paragraph-ask-what_does_this_say",
+      "image": "samples/1_english_paragraph.png",
+      "rect": [
+        30,
+        110,
+        520,
+        100
+      ],
+      "action": "ask",
+      "questions": [
+        "what does this say?"
+      ],
+      "expect": {
+        "tools": [],
+        "contains_any": [
+          "librar"
+        ]
+      }
+    },
+    {
+      "id": "5_picture_no_text-ask-what_is_in_this_picture",
+      "image": "samples/5_picture_no_text.png",
+      "rect": [
+        150,
+        130,
+        600,
+        300
+      ],
+      "action": "ask",
+      "questions": [
+        "what is in this picture?"
+      ],
+      "expect": {
+        "tools": [
+          "describe_image"
+        ],
+        "contains_any": [
+          "house",
+          "home",
+          "building",
+          "barn",
+          "cottage"
+        ]
+      }
+    },
+    {
+      "id": "3_french_menu-ask-what_is_the_cheapest_dish",
+      "image": "samples/3_french_menu.png",
+      "rect": [
+        100,
+        20,
+        600,
+        320
+      ],
+      "action": "ask",
+      "questions": [
+        "what is the cheapest dish?"
+      ],
+      "expect": {
+        "tools": [],
+        "contains_any": [
+          "tarte",
+          "apple",
+          "6"
+        ]
+      },
+      "quality_only": true
+    },
+    {
+      "id": "1_english_paragraph-ask-summarize_this",
+      "image": "samples/1_english_paragraph.png",
+      "rect": [
+        30,
+        110,
+        520,
+        100
+      ],
+      "action": "ask",
+      "questions": [
+        "summarize this"
+      ],
+      "expect": {
+        "tools": []
+      }
+    },
+    {
+      "id": "2_spanish_text-ask-copy_the_text",
+      "image": "samples/2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "action": "ask",
+      "questions": [
+        "copy the text"
+      ],
+      "expect": {
+        "tools": [
+          "copy_to_clipboard"
+        ],
+        "clipboard_contains": "tren"
+      }
+    },
+    {
+      "id": "2_spanish_text-ask-translate_it",
+      "image": "samples/2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "action": "ask",
+      "questions": [
+        "what does this say?",
+        "translate it"
+      ],
+      "expect": {
+        "tools": [
+          "translate"
+        ]
+      }
+    },
+    {
+      "id": "6_french_long_paragraph-ask-translate_and_copy",
+      "image": "samples/6_french_long_paragraph.png",
+      "rect": [
+        20,
+        10,
+        760,
+        440
+      ],
+      "action": "ask",
+      "questions": [
+        "translate and copy"
+      ],
+      "expect": {
+        "tools": [
+          "translate",
+          "copy_to_clipboard"
+        ],
+        "clipboard_contains": "childhood",
+        "max_seconds": 30
+      }
+    },
+    {
+      "id": "car-ask-model",
+      "image": "samples/car.png",
+      "rect": null,
+      "screen": "image",
+      "scale": 1,
+      "optional": true,
+      "action": "ask",
+      "questions": [
+        "which model car is in the picture?"
+      ],
+      "expect": {
+        "tools": [
+          "describe_image"
+        ],
+        "contains_any": [
+          "bmw"
+        ]
+      }
+    }
+  ]
+}

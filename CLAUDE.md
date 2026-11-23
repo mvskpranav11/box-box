@@ -18,8 +18,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ollama pull qwen2.5:3b && ollama pull moondream
 .venv/bin/python main.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
-.venv/bin/python scripts/run_samples.py      # real OCR/Argos/moondream on samples/
-.venv/bin/python scripts/run_agent_eval.py   # real qwen agent on samples/
+.venv/bin/python scripts/eval.py             # real engines on eval/cases.json → eval/report.md
 .venv/bin/python scripts/run_voice_check.py  # real Whisper on `say` audio (macOS)
 .venv/bin/python scripts/run_tts_check.py    # spoken-reply timing, silent (macOS)
 ```
@@ -165,6 +164,17 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   sentence that the final (trimmed) answer dropped is not spoken. Speech stops on Esc / click
   outside / new chip or question / push-to-talk / toggle off / quit. `voice_reply` default off,
   saved from bubble or tray toggle.
+- Phase 7: `setup_window.py` (checklist from pure `setup_check.setup_items(SetupFacts)`; Fix
+  buttons: Ollama URL, `pull_model` via `ollama.Client.pull(stream=True)`, speech model, language
+  pack (asks source language), macOS panes; opens on first run, on startup problems, on setup
+  errors during requests, and from tray "Setup…"). `settings_window.py` (`apply_form` pure;
+  "Settings…" applies live: hotkey listener, engines' model names, voice, mode). Tray menu: Voice
+  reply, Settings…, Setup…, Quit ("Hotkey…" moved into Settings; the hotkey-failure prompt stays).
+- Errors during requests that mean "Ollama down / model missing / Ollama stopped responding"
+  (`controller.is_setup_error`) → tray notification + Setup window. Mid-stream httpx errors map
+  to "Ollama stopped responding…".
+- Eval: `scripts/eval.py` + `eval/cases.json` (26 cases; `optional` = skipped if image missing,
+  `quality_only` = reported, not scored) replaced run_samples.py / run_agent_eval.py.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -177,5 +187,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 4 (local agent): built; fixed "stuck on Thinking…" (long tool args); vision model now a
   setting (default qwen2.5vl:3b). Approved.
 - Phase 5 (voice input): approved.
-- Phase 6 (spoken reply): built, awaiting user approval. `run_tts_check.py` passes.
+- Phase 6 (spoken reply): approved.
+- Phase 7 (polish + eval): setup window, settings window, error audit, README, eval script.
   `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.

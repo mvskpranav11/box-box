@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 AGENT_KEEP_ALIVE = "5m"
 AGENT_TIMEOUT_S = 180.0
 AGENT_OPTIONS = {"temperature": 0.2}
+OLLAMA_STOPPED = "Ollama stopped responding. Open the Ollama app and try again."
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,12 @@ class OllamaProvider:
                     yield ChatChunk(message.content or "", calls)
         except ConnectionError as exc:
             raise RuntimeError("Ollama is not running. Open the Ollama app and try again.") from exc
+        except Exception as exc:  # noqa: BLE001 - mid-stream network errors (httpx) -> clear message
+            import httpx
+
+            if isinstance(exc, httpx.HTTPError):
+                raise RuntimeError(OLLAMA_STOPPED) from exc
+            raise
         except ollama.ResponseError as exc:
             if exc.status_code == 404:
                 raise RuntimeError(f"Model {self.model} is not installed. Run: ollama pull {self.model}") from exc

@@ -302,3 +302,46 @@ def test_translate_previous_answer(run):
     tr = s.engines.translator
     run("translate your answer", [ToolCall("translate", {"what": "answer"}), "Done."], session=s)
     assert ("es", "en") in tr.calls  # translated the answer, not the OCR text
+
+
+def test_ollama_dies_mid_stream_gives_clear_message():
+    import httpx
+    from types import SimpleNamespace
+
+    from llm import OLLAMA_STOPPED, OllamaProvider
+
+    class Client:
+        def ps(self):
+            return SimpleNamespace(models=[SimpleNamespace(model="qwen2.5:3b")])
+
+        def chat(self, **kw):
+            yield SimpleNamespace(message=SimpleNamespace(content="The ", tool_calls=None))
+            raise httpx.RemoteProtocolError("peer closed connection")
+
+    p = OllamaProvider("qwen2.5:3b", client_factory=Client)
+    try:
+        list(p.chat_stream([], None, lambda: False))
+        message = ""
+    except RuntimeError as exc:
+        message = str(exc)
+    assert message == OLLAMA_STOPPED
+
+
+def test_ollama_down_at_start_gives_clear_message():
+    from types import SimpleNamespace
+
+    from llm import OllamaProvider
+
+    class Client:
+        def ps(self):
+            raise ConnectionError("refused")
+
+        def chat(self, **kw):
+            raise ConnectionError("refused")
+
+    try:
+        list(OllamaProvider("qwen2.5:3b", client_factory=Client).chat_stream([], None, lambda: False))
+        message = ""
+    except RuntimeError as exc:
+        message = str(exc)
+    assert message.startswith("Ollama is not running")
