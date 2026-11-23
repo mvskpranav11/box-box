@@ -7,13 +7,17 @@ import signal
 import sys
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, QUrl
+from PySide6.QtGui import QCursor, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
+import capture
+from capture import Capture, Rect
 from config import Settings, default_hotkey, load_settings, save_settings, settings_path
-from controller import Controller
+from controller import Controller, Services
 from hotkey import Hotkey, HotkeyError, HotkeyListener, parse_hotkey
 from logging_setup import log_memory, setup_logging
+from overlay import Mode, Overlay, Selection
 from setup_check import OLLAMA_TIMEOUT_S, SetupCheckWorker, SetupReport, format_report, required_models
 from tray import Tray
 
@@ -59,6 +63,25 @@ def install_sigint_handler(on_interrupt: Callable[[], None]) -> QTimer:
     return timer
 
 
+SCREEN_RECORDING_HELP = (
+    "BOX BOX needs Screen Recording permission. In System Settings > Privacy & Security > "
+    "Screen & System Audio Recording, turn on the app you launched BOX BOX from "
+    "(e.g. Terminal), then restart BOX BOX."
+)
+
+
+def capture_screen_under_cursor() -> Capture:
+    """Screenshot the monitor the mouse is on."""
+    screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+    g = screen.geometry()
+    return capture.capture_screen(Rect(g.x(), g.y(), g.width(), g.height()), screen.devicePixelRatio())
+
+
+def make_overlay(cap: Capture, mode: Mode | None) -> Overlay:
+    """Build the frozen-screen overlay with the last-used mode preselected."""
+    return Overlay(cap, mode or Mode.BOX)
+
+
 class BoxBoxApp(QObject):
     """Wires settings, tray, hotkey listener and controller together."""
 
@@ -67,7 +90,15 @@ class BoxBoxApp(QObject):
         self._app = app
         self._settings = settings
         hotkey = resolve_hotkey(settings)
-        self.controller = Controller(hotkey.display(), self)
+        services = Services(
+            has_permission=capture.has_screen_capture_permission,
+            take_capture=capture_screen_under_cursor,
+            make_overlay=make_overlay,
+            on_selection=self._on_selection,
+        )
+        self.controller = Controller(hotkey.display(), self, services, Mode(settings.default_mode))
+        self.controller.problem.connect(lambda t, m: self.tray.notify(t, m, error=True))
+        self.controller.permission_missing.connect(self._on_permission_missing)
         self.tray = Tray(hotkey, self)
         self.tray.setup_check_requested.connect(lambda: self.run_setup_check(manual=True))
         self.tray.hotkey_changed.connect(self._apply_hotkey)
@@ -100,6 +131,20 @@ class BoxBoxApp(QObject):
         self.controller.set_hotkey_label(hotkey.display())
         self._start_listener(hotkey)
 
+    def _on_selection(self, cap: Capture, selection: Selection) -> None:
+        """Phase 2: save the capture + crop to ./debug and remember the mode."""
+        full, part = capture.save_debug(cap, selection.rect)
+        log.info("Saved %s and %s", full.name, part.name)
+        log_memory(log, "after capture")
+        if self._settings.default_mode != selection.mode.value:
+            self._settings.default_mode = selection.mode.value
+            save_settings(self._settings)
+
+    def _on_permission_missing(self) -> None:
+        capture.request_screen_capture_permission()
+        self.tray.notify("BOX BOX: Screen Recording needed", SCREEN_RECORDING_HELP, error=True)
+        QDesktopServices.openUrl(QUrl(capture.SCREEN_RECORDING_SETTINGS_URL))
+
     def run_setup_check(self, manual: bool) -> None:
         """Check Ollama + models in a worker; report via the tray."""
         if self._checker is not None and self._checker.isRunning():
@@ -131,6 +176,7 @@ class BoxBoxApp(QObject):
         if self._checker is not None:
             self._checker.requestInterruption()
             self._checker.wait(int(OLLAMA_WAIT_MS))
+        self.controller.cancel()
         self.tray.hide()
         self._app.quit()
 
@@ -144,6 +190,8 @@ def main() -> int:
     app.setApplicationName("BOX BOX")
     app.setQuitOnLastWindowClosed(False)
     hide_dock_icon()
+    if capture.enable_native_resolution():
+        log.info("macOS: capturing at native Retina resolution")
 
     if not QSystemTrayIcon.isSystemTrayAvailable():
         QMessageBox.critical(None, "BOX BOX", "No system tray / menu bar is available.")

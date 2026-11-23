@@ -33,7 +33,11 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 ## Modules
 - `main.py` startup + `BoxBoxApp` wiring; `config.py` Settings JSON; `setup_check.py` Ollama +
   model check (pure logic + `SetupCheckWorker`); `hotkey.py` parse + `HotkeyMatcher` + pynput
-  `HotkeyListener`; `tray.py` menu; `controller.py` state machine; `logging_setup.py`.
+  `HotkeyListener`; `tray.py` menu; `controller.py` state machine + session flow (side effects
+  injected via `Services`); `logging_setup.py`.
+- Phase 2: `capture.py` (mss grab of the screen under the cursor, `Rect` geometry helpers,
+  monitor matching, crop, `save_debug`, macOS Screen Recording check); `overlay.py` (frozen
+  dimmed screenshot, toolbar, box drag, `Selection`).
 
 ## Decisions
 - Settings: voice_reply, default_mode, hotkey, target_language ("English"),
@@ -51,10 +55,26 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   + hotkey dialog (per spec). Dock icon hidden via pyobjc-core (`NSApplication` accessory policy).
 - Ctrl+C in the terminal quits cleanly: SIGINT handler + 200 ms no-op QTimer (Qt's C++ loop
   otherwise blocks Python signal handling).
+- Coordinates: "logical" = Qt points relative to the captured screen; image px = logical × scale.
+  Scale is measured (image width / screen width), not taken from devicePixelRatio. Crops round
+  outward (≤1 px extra per side at fractional scales).
+- macOS Retina: mss defaults to 1x; `capture.enable_native_resolution()` clears
+  `mss.darwin.IMAGE_OPTIONS`'s nominal-resolution flag at startup → full 2x captures (user chose this).
+- Monitor matching: mss = points on macOS, physical px on Windows; Qt keeps native top-left and
+  scales size → match size at 1x or dpr and position at either (unit-tested, Windows untested live).
+- Overlay on macOS: no Qt.Tool flag; NSWindow level 1000 + canJoinAllSpaces|fullScreenAuxiliary via
+  pyobjc, app activated so B/F/Esc reach it. Windows: Qt.Tool (no taskbar button).
+- Screenshot is taken on the main thread (~100–250 ms) because the overlay needs it immediately.
+- Last-used mode saved to settings.default_mode on each selection.
+- Debug captures: `./debug/<time>_full.png` (red box drawn) + `_crop.png`, always saved in Phase 2.
+- Missing Screen Recording permission → CGRequestScreenCaptureAccess + tray message + opens
+  the Settings pane; stays IDLE.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
   keychain, `anthropic`/`keyring`/`python-dotenv` removed.
 
 ## Status
-- Phase 1 (offline skeleton): built, awaiting user approval.
+- Phase 1 (offline skeleton): approved 2026-11-23.
+- Phase 2 (capture + overlay): built, awaiting user approval. Phase 2 ends the session after
+  saving the crop (CHOOSING → IDLE); Phase 3 adds the chip panel in CHOOSING.
