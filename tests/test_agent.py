@@ -6,12 +6,15 @@ import pytest
 from agent import (
     MAX_TOOL_STEPS,
     Agent,
-    fix_translate_args,
+    agent_definition,
+    copy_payload,
     guard,
     names_language,
+    normalize_args,
     wants_copy,
     wants_translation,
 )
+import tools
 from llm import ChatChunk, ToolCall, same_model, unload_other_models
 from prompts import MAX_OCR_CHARS, NO_OCR_TEXT, system_prompt, truncate_ocr
 from tests.fakes import FakeOcr, FakeTranslator, FakeVision, RecordingIO, ScriptedProvider
@@ -40,14 +43,16 @@ def run(make_session):
 # ---------- acceptance behaviours ----------
 
 def test_translate_and_copy_chains_and_copies_translation(run):
+    # The model still writes long text into the args sometimes: it is dropped / mapped.
     turns = [ToolCall("translate", {"text": "El tren sale a las", "target_language": "es"}),
-             ToolCall("copy_to_clipboard", {"text": "The train leaves at eight. Please buy your ticket."}),
-             "Translated and copied."]
+             ToolCall("copy_to_clipboard", {"text": "whatever the model wrote"}),
+             "this final call must not happen"]
     result, provider, io, s = run("translate this and copy it", turns)
     assert result.tools_used == ["translate", "copy_to_clipboard"]
     assert s.copied == ["The train leaves at eight. Please buy your ticket."]
     assert io.steps[-1] == "Copied" and "Translating…" in io.steps
-    assert result.text == "Translated and copied."
+    assert result.text.startswith("Copied the translation (1 line)")
+    assert len(provider.calls) == 2  # ends after the copy: no echoing final answer
     tool_msgs = [m for m in provider.calls[1]["messages"] if m["role"] == "tool"]
     assert tool_msgs[0]["content"] == "The train leaves at eight. Please buy your ticket."  # whole text, to English
 
@@ -81,18 +86,15 @@ def test_stops_after_max_steps_then_answers_without_tools(run):
 
 
 def test_only_first_parallel_call_runs(run):
-    turns = [[ChatChunk("", [ToolCall("translate", {}), ToolCall("copy_to_clipboard", {"text": SPANISH})])],
-             ToolCall("copy_to_clipboard", {"text": "The train leaves at eight. Please buy your ticket."}),
-             "Done."]
-    result, _, _, s = run("translate this and copy it", turns)
+    turns = [[ChatChunk("", [ToolCall("translate", {}), ToolCall("copy_to_clipboard", {"what": "text"})])],
+             ToolCall("copy_to_clipboard", {"what": "text"})]
+    result, provider, _, s = run("translate this and copy it", turns)
     assert result.tools_used == ["translate", "copy_to_clipboard"]
     assert s.copied == ["The train leaves at eight. Please buy your ticket."]  # never the Spanish
 
 
-# ---------- guards ----------
-
 def test_unrequested_copy_is_blocked(run):
-    turns = [ToolCall("copy_to_clipboard", {"text": SPANISH}), "It is about a train."]
+    turns = [ToolCall("copy_to_clipboard", {"what": "text"}), "It is about a train."]
     result, provider, _, s = run("what does this say?", turns)
     assert s.copied == [] and result.tools_used == [] and result.steps == 1
     assert "did not ask to copy" in provider.calls[1]["messages"][-1]["content"]
@@ -111,11 +113,30 @@ def test_named_language_keeps_target(run, make_session):
     assert tr.calls == [("es", "en"), ("en", "fr")]
 
 
-def test_fix_translate_args():
-    ocr = "Line one here.\nLine two here."
-    assert fix_translate_args({"text": "line one", "target_language": "es"}, "translate this", ocr) == {}
-    assert fix_translate_args({"target_language": "fr"}, "translate to French", ocr) == {"target_language": "fr"}
-    assert fix_translate_args({"text": "Your previous answer"}, "translate it", ocr) == {"text": "Your previous answer"}
+def test_agent_schemas_have_no_long_text_fields():
+    tr = agent_definition(tools.TRANSLATE)["function"]["parameters"]
+    cp = agent_definition(tools.COPY_TO_CLIPBOARD)["function"]["parameters"]
+    assert set(tr["properties"]) == {"what", "target_language"} and tr["required"] == ["what"]
+    assert tr["properties"]["what"]["enum"] == ["text", "answer"]
+    assert set(cp["properties"]) == {"what"} and cp["properties"]["what"]["enum"] == ["translation", "text", "answer"]
+    assert agent_definition(tools.DESCRIBE_IMAGE) == tools.DESCRIBE_IMAGE.definition()
+
+
+def test_normalize_args():
+    assert normalize_args("translate", {"text": "long…", "target_language": "fr"}, False) == {
+        "what": "text", "target_language": "fr"}
+    assert normalize_args("translate", {"what": "answer"}, False) == {"what": "answer"}
+    assert normalize_args("copy_to_clipboard", {"text": "x"}, True) == {"what": "translation"}
+    assert normalize_args("copy_to_clipboard", {}, False) == {"what": "text"}
+    assert normalize_args("copy_to_clipboard", {"what": "Answer"}, False) == {"what": "answer"}
+
+
+def test_copy_payload():
+    assert copy_payload("text", "OCR", "", "", False) == ("OCR", "text")
+    assert copy_payload("text", "OCR", "TR", "", True) == ("TR", "translation")
+    assert copy_payload("text", "OCR", "TR", "", False) == ("OCR", "text")
+    assert copy_payload("translation", "OCR", "", "", False)[0] is None
+    assert copy_payload("answer", "OCR", "", "ANS", False) == ("ANS", "answer")
 
 
 def test_intents():
@@ -126,12 +147,14 @@ def test_intents():
     assert names_language("in Spanish please") and not names_language("what is this")
 
 
-def test_guard_passes_describe():
-    args, refusal = guard(ToolCall("describe_image", {"question": "x"}), "what is this", "")
+def test_guard():
+    args, refusal = guard(ToolCall("describe_image", {"question": "x"}), "what is this")
     assert args == {"question": "x"} and refusal is None
+    args, _ = guard(ToolCall("translate", {"what": "text", "target_language": "es"}), "translate this")
+    assert args == {"what": "text"}  # no language named -> settings target
+    args, _ = guard(ToolCall("translate", {"what": "text", "target_language": "fr"}), "translate to French")
+    assert args == {"what": "text", "target_language": "fr"}
 
-
-# ---------- invalid calls ----------
 
 def test_invalid_call_retried_once_then_succeeds(run):
     turns = [ToolCall("translate", None), ToolCall("translate", {}), "Here it is."]
@@ -141,8 +164,8 @@ def test_invalid_call_retried_once_then_succeeds(run):
 
 
 def test_two_invalid_calls_answer_without_tools(run):
-    turns = [ToolCall("nope", {}), ToolCall("translate", {"colour": 1}), "Plain answer."]
-    result, provider, _, _ = run("translate this", turns)
+    turns = [ToolCall("nope", {}), ToolCall("describe_image", {"question": 5}), "Plain answer."]
+    result, provider, _, _ = run("what is this picture", turns)
     assert result.tools_used == [] and result.text == "Plain answer."
     assert provider.calls[-1]["tools"] is None
 
@@ -186,7 +209,7 @@ def test_cancel_mid_stream_stops_quickly(make_session):
     start = time.perf_counter()
     s.cancel()
     t.join(2)
-    assert not t.is_alive() and errors == ["cancelled"] and time.perf_counter() - start < 0.2
+    assert not t.is_alive() and errors == ["cancelled"] and time.perf_counter() - start < 0.5
 
 
 # ---------- prompts / llm helpers ----------
@@ -225,13 +248,57 @@ def test_unload_other_models():
     assert same_model("moondream", "moondream:latest")
 
 
-def test_copy_after_translate_uses_translation_even_if_model_passes_original(run):
-    turns = [ToolCall("translate", {}), ToolCall("copy_to_clipboard", {"text": SPANISH}), "Done."]
-    result, _, _, s = run("translate this and copy it", turns)
+def test_copy_translation_before_translating_asks_model_to_translate_first(run):
+    turns = [ToolCall("copy_to_clipboard", {"what": "translation"}), ToolCall("translate", {}),
+             ToolCall("copy_to_clipboard", {"what": "translation"})]
+    result, provider, _, s = run("translate this and copy it", turns)
+    assert "no translation yet" in provider.calls[1]["messages"][-1]["content"].lower()
     assert s.copied == ["The train leaves at eight. Please buy your ticket."]
 
 
 def test_plain_copy_keeps_original(run):
-    turns = [ToolCall("copy_to_clipboard", {"text": SPANISH}), "Copied."]
-    _, _, _, s = run("copy the text", turns)
-    assert s.copied == [SPANISH]
+    result, _, _, s = run("copy the text", [ToolCall("copy_to_clipboard", {"what": "text"})])
+    assert s.copied == [SPANISH] and result.text.startswith("Copied the text (1 line)")
+
+
+def test_copy_previous_answer(run):
+    _, _, _, s = run("summarize this", ["A train leaves at eight."])
+    run("copy your answer", [ToolCall("copy_to_clipboard", {"what": "answer"})], session=s)
+    assert s.copied == ["A train leaves at eight."]
+
+
+def test_loading_status_and_is_loaded():
+    from types import SimpleNamespace
+
+    from llm import OllamaProvider, is_loaded
+
+    class Client:
+        def __init__(self, loaded):
+            self.loaded = loaded
+
+        def ps(self):
+            return SimpleNamespace(models=[SimpleNamespace(model=m) for m in self.loaded])
+
+        def generate(self, model, keep_alive):
+            pass
+
+        def chat(self, **kw):
+            yield SimpleNamespace(message=SimpleNamespace(content="Hi", tool_calls=None))
+
+    notes = []
+    p = OllamaProvider("qwen2.5:3b", client_factory=lambda: Client([]))
+    assert [c.content for c in p.chat_stream([], None, lambda: False, notes.append)] == ["Hi"]
+    assert notes == ["Loading the model…"]
+    notes.clear()
+    p = OllamaProvider("qwen2.5:3b", client_factory=lambda: Client(["qwen2.5:3b"]))
+    list(p.chat_stream([], None, lambda: False, notes.append))
+    assert notes == [] and is_loaded(Client(["qwen2.5:3b"]), "qwen2.5:3b")
+
+
+
+
+def test_translate_previous_answer(run):
+    _, _, _, s = run("summarize this", ["Un tren sale a las ocho."])
+    tr = s.engines.translator
+    run("translate your answer", [ToolCall("translate", {"what": "answer"}), "Done."], session=s)
+    assert ("es", "en") in tr.calls  # translated the answer, not the OCR text

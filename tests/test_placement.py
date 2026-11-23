@@ -113,3 +113,21 @@ def test_bubble_offer(qtbot):
     with qtbot.waitSignal(b.offer_clicked) as blocker:
         b.offer.click()
     assert blocker.args[0] == "describe"
+
+
+def test_ongoing_step_counts_seconds(qtbot, monkeypatch):
+    import bubble as bubble_mod
+    from PySide6.QtWidgets import QWidget
+
+    host = QWidget()
+    qtbot.addWidget(host)
+    b = Bubble(host)
+    now = [100.0]
+    monkeypatch.setattr(bubble_mod.time, "monotonic", lambda: now[0])
+    b.set_step("Thinking…")
+    assert b.step_is_ongoing
+    now[0] = 112.4
+    b._tick()
+    assert b.step.text() == "Thinking… 12 s"
+    b.set_step("Copied")
+    assert not b.step_is_ongoing and not b._ticker.isActive() and b.step.text() == "Copied"

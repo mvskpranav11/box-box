@@ -112,10 +112,22 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   come from the worker; controller applies only allowed transitions.
 - read_text is NOT offered to the model when OCR text is in the prompt (user chose option A);
   so "translate this and copy it" = translate → copy.
+- Agent-facing tool schemas use short choices, never long text (user chose option A after the
+  "stuck on Thinking…" bug: qwen wrote the whole paragraph into tool args, ~576 tokens ≈ 41 s):
+  translate {what: text|answer, target_language?}, copy_to_clipboard {what: translation|text|answer};
+  the agent fills in the real text. A *required* `what` is needed — with no text field qwen invented
+  one anyway. Extra fields the model adds are dropped (`normalize_args`). Chips still call tools
+  with full text (`tools/*` schemas unchanged).
+- A successful copy ends the agent turn with "Copied the <translation|text|answer> (N lines)" +
+  preview — no final model call (it echoed the text).
 - Code guards (3B model ignored prompt rules in testing): copy only if the message asks to copy;
   translate only if it asks to translate / names a language; target_language dropped unless a
-  language is named; partial/omitted translate text → whole OCR text; copy of the untranslated
-  OCR text after a translation in the same question → copies the translation.
+  language is named; copy "text" right after translating in the same question → the translation.
+  `Session.last_translation` (set by the Translate chip and the agent) feeds "copy the translation".
+- Bubble step lines ending in "…" show elapsed seconds after 2 s; "Loading the model…" when the
+  Ollama model isn't in memory yet (`llm.is_loaded`).
+- OCR: `Global.use_cls=False` — the 180° direction classifier flipped long upright lines and
+  garbled them (found with samples/6_french_long_paragraph.png).
 - One Ollama model in memory: qwen and moondream unload the other (keep_alive=0) before running.
 - Session.history keeps user/assistant turns for follow-ups (same capture + OCR).
 - Tray icon drawn in code (template image on macOS); no binary asset.
@@ -127,4 +139,5 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 1 (offline skeleton): approved 2026-11-23.
 - Phase 2 (capture + overlay): approved.
 - Phase 3 (tools + chips, no LLM): approved.
-- Phase 4 (local agent): built, awaiting user approval. `scripts/run_agent_eval.py` passes 7/7.
+- Phase 4 (local agent): built; fixed "stuck on Thinking…" (long tool args). Awaiting approval.
+  `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.

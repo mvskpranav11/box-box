@@ -62,6 +62,17 @@
         "roof",
         "sky"
       ]
+    },
+    {
+      "file": "6_french_long_paragraph.png",
+      "rect": [
+        20,
+        10,
+        760,
+        440
+      ],
+      "text": "Autrefois quand j'entendais parler des joies naïves de l'enfance,\ndes étourderies de cet âge, du bonheur de la première jeunesse,\nle seul véritable de la vie, mon coeur se serrait. Je n'ai rien\nconnu de tout cela; et bien plus cet âge a été pour moi une époque\ncontinue de malheur, et de haine, et de désirs de vengeance\ntoujours impuissants. Tout mon malheur peut se résumer en deux\nmots: jamais on ne m'a permis de parler à un enfant de mon âge.\nEt mes parents, s'ennuyant beaucoup par suite de leur séparation\nde toute société, m'honoraient d'une attention continue. Pour ces\ndeux causes, à cette époque de la vie si gaie pour les autres\nenfants, j'étais méchant, sombre, déraisonnable, esclave en un mot,\ndans le pire sens du mot, et peu à peu je pris les sentiments de\ncet état. Le peu de bonheur que je pouvais accrocher était\npréservé par le mensonge.",
+      "language": "fr"
     }
   ]
 }

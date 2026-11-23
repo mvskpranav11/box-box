@@ -107,9 +107,35 @@ def picture_no_text() -> dict:
             "language": None, "describe_keywords": ["house", "home", "building", "sun", "roof", "sky"]}
 
 
+def french_long_paragraph() -> dict:
+    """A long paragraph (15 lines): catches slow agent tool calls on real-length text."""
+    img, d = canvas("#ffffff")
+    rows = [
+        "Autrefois quand j'entendais parler des joies naïves de l'enfance,",
+        "des étourderies de cet âge, du bonheur de la première jeunesse,",
+        "le seul véritable de la vie, mon coeur se serrait. Je n'ai rien",
+        "connu de tout cela; et bien plus cet âge a été pour moi une époque",
+        "continue de malheur, et de haine, et de désirs de vengeance",
+        "toujours impuissants. Tout mon malheur peut se résumer en deux",
+        "mots: jamais on ne m'a permis de parler à un enfant de mon âge.",
+        "Et mes parents, s'ennuyant beaucoup par suite de leur séparation",
+        "de toute société, m'honoraient d'une attention continue. Pour ces",
+        "deux causes, à cette époque de la vie si gaie pour les autres",
+        "enfants, j'étais méchant, sombre, déraisonnable, esclave en un mot,",
+        "dans le pire sens du mot, et peu à peu je pris les sentiments de",
+        "cet état. Le peu de bonheur que je pouvais accrocher était",
+        "préservé par le mensonge.",
+    ]
+    lines(d, 30, 20, rows, 15, 30)
+    img.save(OUT / "6_french_long_paragraph.png")
+    return {"file": "6_french_long_paragraph.png", "rect": [20, 10, 760, 440],
+            "text": "\n".join(rows), "language": "fr"}
+
+
 def main() -> int:
     OUT.mkdir(exist_ok=True)
-    samples = [english_paragraph(), spanish_text(), french_menu(), two_columns(), picture_no_text()]
+    samples = [english_paragraph(), spanish_text(), french_menu(), two_columns(), picture_no_text(),
+               french_long_paragraph()]
     meta = {"scale": SCALE, "logical_size": list(LOGICAL), "samples": samples}
     (OUT / "samples.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Wrote {len(samples)} samples to {OUT}")

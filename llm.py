@@ -38,10 +38,19 @@ class ChatChunk:
 
 
 class ChatProvider(Protocol):
-    """Streaming chat with optional tools."""
+    """Streaming chat with optional tools. `on_status` gets short notes like "Loading the model…"."""
 
     def chat_stream(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None,
-                    should_stop: Callable[[], bool]) -> Iterator[ChatChunk]: ...
+                    should_stop: Callable[[], bool],
+                    on_status: Callable[[str], None] | None = None) -> Iterator[ChatChunk]: ...
+
+
+def is_loaded(client: Any, model: str) -> bool:
+    """True if Ollama already has `model` in memory (False if unknown)."""
+    try:
+        return any(same_model(m.model, model) for m in client.ps().models)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def same_model(a: str, b: str) -> bool:
@@ -98,11 +107,14 @@ class OllamaProvider:
         return ollama.Client(timeout=AGENT_TIMEOUT_S)
 
     def chat_stream(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None,
-                    should_stop: Callable[[], bool]) -> Iterator[ChatChunk]:
+                    should_stop: Callable[[], bool],
+                    on_status: Callable[[str], None] | None = None) -> Iterator[ChatChunk]:
         import ollama
 
         client = self._client()
         unload_other_models(client, self.model)
+        if on_status is not None and not is_loaded(client, self.model):
+            on_status("Loading the model…")
         start, first = time.perf_counter(), None
         try:
             stream = client.chat(model=self.model, messages=messages, tools=tools or None, stream=True,

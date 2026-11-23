@@ -38,7 +38,9 @@ CASES = [
     ("1_english_paragraph.png", ["summarize this"], [], None),
     ("2_spanish_text.png", ["copy the text"], ["copy_to_clipboard"], "copied_spanish"),
     ("2_spanish_text.png", ["what does this say?", "translate it"], ["translate"], None),
+    ("6_french_long_paragraph.png", ["translate and copy"], ["translate", "copy_to_clipboard"], "copied_long_english"),
 ]
+MAX_SECONDS = {"6_french_long_paragraph.png": 30.0}  # was ~90 s when the model wrote the text into tool args
 
 
 class IO:
@@ -62,6 +64,9 @@ def check_extra(name: str | None, answer: str, copied: list[str]) -> tuple[bool,
     if name == "copied_english":
         ok = bool(copied) and "train" in copied[-1].lower() and "tren" not in copied[-1].lower()
         return ok, f"clipboard={copied[-1][:60]!r}" if copied else "nothing copied"
+    if name == "copied_long_english":
+        ok = bool(copied) and "childhood" in copied[-1].lower() and len(copied[-1]) > 400
+        return ok, f"clipboard={len(copied[-1])} chars, starts {copied[-1][:50]!r}" if copied else "nothing copied"
     if name == "copied_spanish":
         ok = bool(copied) and "tren" in copied[-1].lower()
         return ok, f"clipboard={copied[-1][:60]!r}" if copied else "nothing copied"
@@ -104,6 +109,9 @@ def main() -> int:
         if quality_only:
             detail = f"(answer quality, not pass/fail: {'correct' if extra_ok else 'WRONG'}) {detail}"
             extra_ok = True
+        limit = MAX_SECONDS.get(file)
+        if limit and seconds > limit:
+            extra_ok, detail = False, f"{detail} TOO SLOW ({seconds:.1f} s > {limit:.0f} s)"
         ok = tools_ok and extra_ok
         if not ok:
             failures.append(f"{file}: {questions[-1]!r}")

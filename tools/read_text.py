@@ -24,6 +24,9 @@ OCR_PARAMS: dict[str, Any] = {
     "Global.log_level": "warning",
     "Det.limit_type": "max",
     "Det.limit_side_len": 1536,
+    # The 180° direction classifier flipped some long, upright lines and garbled them; screen
+    # text is practically never upside down, so it is off.
+    "Global.use_cls": False,
 }
 NO_TEXT = "No text found in this area"
 PROSE_WIDTH_RATIO = 5.0

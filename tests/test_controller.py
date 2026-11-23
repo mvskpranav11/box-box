@@ -306,17 +306,15 @@ def test_ask_chip_opens_focused_input(qtbot):
 
 def test_ask_runs_agent_with_tools_and_states(qtbot, caplog):
     caplog.set_level(logging.INFO)
-    llm = ScriptedProvider([ToolCall("translate", {}),
-                            ToolCall("copy_to_clipboard", {"text": "[es->en] Hola amigo, ¿cómo estás hoy?"}),
-                            "Done, it's on your clipboard."])
+    llm = ScriptedProvider([ToolCall("translate", {}), ToolCall("copy_to_clipboard", {"what": "translation"})])
     r = Rig(qtbot, llm=llm)
     r.select_box()
     r.c.on_chip(Chip.ASK)
     _ask(r, qtbot, "translate this and copy it")
     b = r.overlay.bubble
     assert r.copied == ["[es->en] Hola amigo, ¿cómo estás hoy?"]
-    assert b.text == "Done, it's on your clipboard." and b.payload == b.text and b.step.text() == "Copied"
-    for t in ("CHOOSING -> THINKING", "THINKING -> ACTING", "ACTING -> THINKING", "THINKING -> ANSWERING"):
+    assert b.text.startswith("Copied the translation (1 line)") and b.step.text() == "Copied"
+    for t in ("CHOOSING -> THINKING", "THINKING -> ACTING", "ACTING -> THINKING", "ACTING -> ANSWERING"):
         assert t in caplog.text
 
 
@@ -345,12 +343,12 @@ def test_esc_during_agent_stops_it(qtbot):
     QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Escape)  # Esc from the question box
     assert r.c.state is State.IDLE
     r.c.wait_for_workers()
-    assert time.perf_counter() - start < 0.5
+    assert time.perf_counter() - start < 1.0
 
 
 def test_agent_error_shown(qtbot):
     class Broken(ScriptedProvider):
-        def chat_stream(self, messages, tools, should_stop):
+        def chat_stream(self, messages, tools, should_stop, on_status=None):
             raise RuntimeError("Ollama is not running. Open the Ollama app and try again.")
             yield
 

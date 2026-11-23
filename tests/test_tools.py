@@ -33,6 +33,8 @@ def test_validate_args():
     assert validate_args(schema, {"text": 3}) == ["field 'text' must be string"]
     assert validate_args(schema, {"text": "x", "colour": "red"}) == ["unknown field 'colour'"]
     assert validate_args(schema, "nope") == ["arguments must be a JSON object"]
+    enum_schema = {"type": "object", "properties": {"what": {"type": "string", "enum": ["a", "b"]}}}
+    assert validate_args(enum_schema, {"what": "c"}) == ["field 'what' must be one of a, b"]
 
 
 def test_run_tool_rejects_invalid_and_catches_errors(make_session):

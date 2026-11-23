@@ -47,14 +47,15 @@ class ScriptedProvider:
     def __init__(self, turns, delay=0.0):
         self.turns, self.delay, self.calls = list(turns), delay, []
 
-    def chat_stream(self, messages, tools, should_stop):
+    def chat_stream(self, messages, tools, should_stop, on_status=None):
         import time
 
         from llm import ChatChunk, ToolCall
         from tools.base import Cancelled
 
         self.calls.append({"messages": [dict(m) for m in messages],
-                           "tools": [t["function"]["name"] for t in tools] if tools else None})
+                           "tools": [t["function"]["name"] for t in tools] if tools else None,
+                           "schemas": {t["function"]["name"]: t["function"]["parameters"] for t in tools or []}})
         turn = self.turns.pop(0) if self.turns else "Done."
         if isinstance(turn, str):
             chunks = [ChatChunk(w + " ") for w in turn.split(" ")]

@@ -146,6 +146,7 @@ def translate_action(session: Session, io: Any) -> ChipOutcome:
     if result.data.get("same_language"):
         return ChipOutcome(result.text, payload=result.text,
                            step=f"Already in {result.data['target_name']}", data=result.data)
+    session.last_translation = result.text
     step = f"Translated from {result.data['source_name']}"
     return ChipOutcome(result.text, payload=result.text, step=step, data=result.data)
 

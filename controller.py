@@ -260,6 +260,8 @@ class Controller(QObject):
     def _on_agent_done(self, result: AgentResult) -> None:
         self._apply_phase("ANSWERING")
         bubble = self._overlay.bubble
+        if bubble.step_is_ongoing:
+            bubble.set_step("")
         bubble.set_text(result.text)
         bubble.set_payload(result.text)
         bubble.set_input_enabled(True)

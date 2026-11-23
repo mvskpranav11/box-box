@@ -99,6 +99,7 @@ class Session:
         self._ocr_lock = threading.Lock()
         self._ocr_lines: list[str] | None = None
         self.history: list[dict[str, Any]] = []  # agent conversation (user/assistant turns)
+        self.last_translation = ""  # latest translation (Translate chip or agent), for "copy it"
 
     def cancel(self) -> None:
         self._stop.set()
@@ -164,6 +165,10 @@ def validate_args(schema: dict[str, Any], args: Any) -> list[str]:
             errors.append(f"unknown field '{key}'")
             continue
         expected = props[key].get("type")
+        allowed = props[key].get("enum")
+        if allowed is not None and value not in allowed:
+            errors.append(f"field '{key}' must be one of {', '.join(map(str, allowed))}")
+            continue
         types = _JSON_TYPES.get(expected, (object,))
         if not isinstance(value, types) or (expected in ("integer", "number") and isinstance(value, bool)):
             errors.append(f"field '{key}' must be {expected}")

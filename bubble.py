@@ -6,7 +6,9 @@ pack, with a progress bar) and a question box (Ask / follow-ups; Enter sends) wi
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+import time
+
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QFrame,
@@ -25,6 +27,7 @@ from capture import Rect
 BUBBLE_WIDTH = 380
 MAX_ANSWER_HEIGHT = 320
 MARGIN = 12
+LIVE_AFTER_S = 2  # step lines ending in "…" show elapsed seconds after this long
 
 BUBBLE_STYLE = """
 QFrame#bubble { background: rgba(28, 28, 30, 245); border-radius: 12px;
@@ -100,6 +103,11 @@ class Bubble(QFrame):
         self.setFixedWidth(BUBBLE_WIDTH)
         self._payload = ""
         self._offer_key = ""
+        self._step_text = ""
+        self._step_started = 0.0
+        self._ticker = QTimer(self)
+        self._ticker.setInterval(1000)
+        self._ticker.timeout.connect(self._tick)
 
         self.step = QLabel("")
         self.step.setObjectName("step")
@@ -164,9 +172,25 @@ class Bubble(QFrame):
         return self._payload
 
     def set_step(self, text: str) -> None:
+        """Show a step line. Ongoing steps ("Thinking…") count seconds so they never look stuck."""
+        self._step_text = text
+        self._step_started = time.monotonic()
         self.step.setText(text)
         self.step.setVisible(bool(text))
+        if text.endswith("…"):
+            self._ticker.start()
+        else:
+            self._ticker.stop()
         self._fit()
+
+    @property
+    def step_is_ongoing(self) -> bool:
+        return self._step_text.endswith("…")
+
+    def _tick(self) -> None:
+        elapsed = int(time.monotonic() - self._step_started)
+        if elapsed >= LIVE_AFTER_S:
+            self.step.setText(f"{self._step_text} {elapsed} s")
 
     def clear_answer(self) -> None:
         self.answer.clear()
