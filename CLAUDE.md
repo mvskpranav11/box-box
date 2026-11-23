@@ -49,6 +49,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   Exact modifier set required; auto-repeat fires once.
 - macOS: Accessibility permission checked via `AXIsProcessTrusted`; if missing → tray message
   + hotkey dialog (per spec). Dock icon hidden via pyobjc-core (`NSApplication` accessory policy).
+- Ctrl+C in the terminal quits cleanly: SIGINT handler + 200 ms no-op QTimer (Qt's C++ loop
+  otherwise blocks Python signal handling).
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,

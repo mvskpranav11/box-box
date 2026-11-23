@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import signal
 import sys
+from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
@@ -43,6 +45,20 @@ def resolve_hotkey(settings: Settings) -> Hotkey:
         return parse_hotkey(settings.hotkey)
 
 
+def install_sigint_handler(on_interrupt: Callable[[], None]) -> QTimer:
+    """Make Ctrl+C in the terminal quit cleanly.
+
+    Python only runs signal handlers while it executes Python code, and Qt's event loop
+    is C++, so a short no-op timer hands control back to Python regularly.
+    Keep a reference to the returned timer.
+    """
+    signal.signal(signal.SIGINT, lambda *_: on_interrupt())
+    timer = QTimer()
+    timer.timeout.connect(lambda: None)
+    timer.start(200)
+    return timer
+
+
 class BoxBoxApp(QObject):
     """Wires settings, tray, hotkey listener and controller together."""
 
@@ -55,7 +71,7 @@ class BoxBoxApp(QObject):
         self.tray = Tray(hotkey, self)
         self.tray.setup_check_requested.connect(lambda: self.run_setup_check(manual=True))
         self.tray.hotkey_changed.connect(self._apply_hotkey)
-        self.tray.quit_requested.connect(self._quit)
+        self.tray.quit_requested.connect(self.quit)
         self._listener: HotkeyListener | None = None
         self._checker: SetupCheckWorker | None = None
         self.tray.show()
@@ -107,7 +123,8 @@ class BoxBoxApp(QObject):
         self.tray.set_setup_status(f"Ollama: {report.problems[0].title.lower()}")
         self.tray.notify("BOX BOX: setup needed", message, error=True)
 
-    def _quit(self) -> None:
+    def quit(self) -> None:
+        """Stop the listener and workers, hide the tray and exit the event loop."""
         log.info("Quitting")
         if self._listener is not None:
             self._listener.stop()
@@ -136,7 +153,8 @@ def main() -> int:
     if not settings_path().exists():
         save_settings(settings)
 
-    box_box = BoxBoxApp(app, settings)  # noqa: F841 - keep a reference alive
+    box_box = BoxBoxApp(app, settings)
+    sigint_timer = install_sigint_handler(box_box.quit)  # noqa: F841 - keep alive
     log.info("Ready. Press %s.", parse_hotkey(settings.hotkey).display())
     return app.exec()
 
