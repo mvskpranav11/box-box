@@ -18,6 +18,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ollama pull qwen2.5:3b && ollama pull moondream
 .venv/bin/python main.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
+.venv/bin/python scripts/run_samples.py   # real OCR/Argos/moondream on samples/
 ```
 - `BOX_BOX_HOME=<dir>` overrides `~/.box_box` (settings + logs) for dev/tests.
 - `OLLAMA_HOST=http://127.0.0.1:1` simulates "Ollama down" (the ollama client honours it).
@@ -38,6 +39,13 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 2: `capture.py` (mss grab of the screen under the cursor, `Rect` geometry helpers,
   monitor matching, crop, `save_debug`, macOS Screen Recording check); `overlay.py` (frozen
   dimmed screenshot, toolbar, box drag, `Selection`).
+- Phase 3: `utils/image.py` (15% padding, ≤1280 px for vision, PNG); `tools/` (`base.py`: Tool ABC,
+  mini schema validator, `Session` = capture + cached OCR + cancel + clipboard, `run_tool` logs/never
+  crashes; `read_text.py`, `translate.py`, `describe_image.py`, `copy_to_clipboard.py`);
+  `chips.py` (panel, placement, chip actions → `ChipOutcome`); `bubble.py` (step line, streamed
+  answer, Copy, offer button + progress, placement); `workers.py` (`TaskWorker` QThread);
+  `setup_check.py` also checks/downloads Argos packs; `samples/` + `scripts/make_samples.py`,
+  `scripts/run_samples.py` (real engines on 5 samples).
 
 ## Decisions
 - Settings: voice_reply, default_mode, hotkey, target_language ("English"),
@@ -69,6 +77,27 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Debug captures: `./debug/<time>_full.png` (red box drawn) + `_crop.png`, always saved in Phase 2.
 - Missing Screen Recording permission → CGRequestScreenCaptureAccess + tray message + opens
   the Settings pane; stays IDLE.
+- OCR: `rapidocr` 3.10 + `onnxruntime` (user chose over legacy rapidocr-onnxruntime); models bundled
+  (Latin + Chinese only). `Det.limit_type=max, limit_side_len=1536` (default upscaled small crops:
+  ~2x RAM) and onnxruntime `enable_mem_pattern=False` (patched in; RAM grew per new shape).
+  Loaded once at startup in a worker. Box mode OCRs the padded crop, keeps lines whose centre is
+  inside the box. Reading order = recursive XY-cut; vertical cuts only between prose columns.
+  Noise filter: no alphanumerics, or ≤2 chars with score < 0.9 (shapes read as "1"/"O").
+- Translation: Argos 1.11 (+torch/spaCy/Stanza deps, user accepted). `ARGOS_CHUNK_TYPE=MINISBD`
+  is forced because Stanza fetches resources.json from GitHub on every load (breaks offline).
+  Pack download is our own (urllib + certifi + User-Agent "box-box/…": python.org Python lacks
+  certs; the pack server 403s Python's default UA), then `install_from_path` + MiniSBD prefetch.
+  Installed pairs read from package metadata.json (no heavy import). Route: direct, else via en.
+  langdetect seeded (0); codes mapped (zh-cn→zh, zh-tw→zt, no→nb).
+- moondream: prompt must stay plain ("Describe this image." / the raw question) — longer
+  instructions garbled the output. num_predict 160, trimmed to the last full sentence,
+  keep_alive 30s. Errors map to "Ollama is not running" / "ollama pull moondream".
+- UI: the frozen overlay stays up as the backdrop after selection (user chose); chips and bubble are
+  its child widgets; Esc or a click on the backdrop cancels. Chips below the box (flip above);
+  full screen → chips bottom-centre, bubble bottom-right. Ask chip disabled until Phase 4.
+- Clipboard writes go through `ClipboardBridge` (signal → main thread). Bubble Copy copies payload.
+- Workers report through Qt signals; results are applied only if their Session is still current.
+- `./debug` saving is opt-in: `BOX_BOX_DEBUG=1`.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -76,5 +105,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 
 ## Status
 - Phase 1 (offline skeleton): approved 2026-11-23.
-- Phase 2 (capture + overlay): built, awaiting user approval. Phase 2 ends the session after
-  saving the crop (CHOOSING → IDLE); Phase 3 adds the chip panel in CHOOSING.
+- Phase 2 (capture + overlay): approved.
+- Phase 3 (tools + chips, no LLM): built, awaiting user approval. `scripts/run_samples.py` passes
+  all checks on the 5 samples.

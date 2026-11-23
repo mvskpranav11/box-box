@@ -4,6 +4,12 @@ pyobjc-core>=10.0; sys_platform == "darwin"
 pyobjc-framework-Quartz>=10.0; sys_platform == "darwin"
 mss>=10.2
 Pillow>=11.0
+numpy>=2.0
+rapidocr>=3.10
+onnxruntime>=1.20
+argostranslate>=1.11
+langdetect>=1.0.9
+certifi>=2024.0
 ollama>=0.6
 psutil>=6.0
 pytest>=8.0

@@ -1,5 +1,8 @@
 """Frozen-screen overlay: dimmed screenshot, toolbar [Box (B)] [Full screen (F)] [Cancel (Esc)],
-and click-drag box selection (undimmed, red border). Emits `selected` or `cancelled` once.
+and click-drag box selection (undimmed, red border). Emits `selected` once.
+
+After a selection it stays up as the backdrop: the box stays highlighted, the chip panel and
+answer bubble are its child widgets, and Esc or a click on the backdrop emits `cancelled`.
 """
 
 from __future__ import annotations
@@ -13,7 +16,9 @@ from PySide6.QtCore import QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QImage, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QWidget
 
+from bubble import Bubble, place_bubble
 from capture import Capture, Rect, is_big_enough, normalize_rect, pil_to_bytes_rgb
+from chips import ChipPanel, place_panel
 
 log = logging.getLogger(__name__)
 
@@ -56,8 +61,10 @@ def capture_to_pixmap(capture: Capture) -> QPixmap:
 
 def raise_above_everything(widget: QWidget) -> None:
     """macOS: put the window above the menu bar and over full-screen apps, and take focus."""
-    if sys.platform != "darwin":
-        return
+    from PySide6.QtGui import QGuiApplication
+
+    if sys.platform != "darwin" or QGuiApplication.platformName() != "cocoa":
+        return  # also skips the offscreen test platform, where winId is not an NSView
     try:
         import objc
 
@@ -89,7 +96,11 @@ class Overlay(QWidget):
         self._mode = mode
         self._drag_start: QPoint | None = None
         self._drag_end: QPoint | None = None
-        self._done = False
+        self._done = False  # a selection was emitted
+        self._cancelled = False
+        self._locked: Selection | None = None
+        self.chip_panel: ChipPanel | None = None
+        self.bubble: Bubble | None = None
         s = capture.screen
         self.setGeometry(QRect(s.x, s.y, s.w, s.h))
         self._toolbar = self._build_toolbar()
@@ -109,8 +120,47 @@ class Overlay(QWidget):
         self.activateWindow()
         self.setFocus()
 
+    def lock_selection(self, selection: Selection) -> None:
+        """Freeze the selection: hide the toolbar, keep the box highlighted, stop dragging."""
+        self._locked = selection
+        self._drag_start = self._drag_end = None
+        self._toolbar.hide()
+        self.setCursor(QCursor(Qt.CursorShape.ArrowCursor))
+        self.update()
+
+    def show_chips(self, ask_enabled: bool = False) -> ChipPanel:
+        """Create (once) and place the chip panel next to the selection."""
+        if self.chip_panel is None:
+            self.chip_panel = ChipPanel(self, ask_enabled)
+            self.chip_panel.show()
+            self._place_children()
+        return self.chip_panel
+
+    def show_bubble(self) -> Bubble:
+        """Create (once) and place the answer bubble."""
+        if self.bubble is None:
+            self.bubble = Bubble(self)
+            self.bubble.resized.connect(self._place_children)
+            self.bubble.show()
+            self._place_children()
+        return self.bubble
+
+    def _place_children(self) -> None:
+        box = self._locked.rect if self._locked else None
+        screen = (self.width(), self.height())
+        avoid = None
+        if self.chip_panel is not None:
+            size = (self.chip_panel.width(), self.chip_panel.height())
+            x, y = place_panel(box, size, screen)
+            self.chip_panel.move(x, y)
+            avoid = Rect(x, y, *size)
+        if self.bubble is not None:
+            self.bubble.move(*place_bubble(box, (self.bubble.width(), self.bubble.height()), screen, avoid))
+
     def current_box(self) -> Rect | None:
-        """The rectangle being dragged (logical), or None."""
+        """The rectangle being dragged or locked (logical), or None."""
+        if self._locked is not None:
+            return self._locked.rect
         if self._drag_start is None or self._drag_end is None:
             return None
         a, b = self._drag_start, self._drag_end
@@ -165,9 +215,9 @@ class Overlay(QWidget):
         self._finish(Selection(Mode.FULL, None))
 
     def _cancel(self) -> None:
-        if self._done:
+        if self._cancelled:
             return
-        self._done = True
+        self._cancelled = True
         log.info("Selection cancelled")
         self.cancelled.emit()
 
@@ -177,6 +227,8 @@ class Overlay(QWidget):
         key = event.key()
         if key == Qt.Key.Key_Escape:
             self._cancel()
+        elif self._locked is not None:
+            super().keyPressEvent(event)
         elif key == Qt.Key.Key_F:
             self._choose_full()
         elif key == Qt.Key.Key_B:
@@ -185,6 +237,11 @@ class Overlay(QWidget):
             super().keyPressEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._locked is not None:  # click on the backdrop = click outside chips/bubble
+            self._cancel()
+            return
+        if self._done:
+            return
         if self._mode is Mode.BOX and event.button() == Qt.MouseButton.LeftButton:
             self._drag_start = self._drag_end = event.position().toPoint()
             self.update()

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import sys
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QTimer, QUrl
+from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QCursor, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
@@ -15,10 +16,22 @@ import capture
 from capture import Capture, Rect
 from config import Settings, default_hotkey, load_settings, save_settings, settings_path
 from controller import Controller, Services
+from tools.base import Engines, Session
+from tools.describe_image import OllamaVision
+from tools.read_text import OcrEngine
+from tools.translate import ArgosTranslator, resolve_language
+from workers import TaskWorker
 from hotkey import Hotkey, HotkeyError, HotkeyListener, parse_hotkey
 from logging_setup import log_memory, setup_logging
 from overlay import Mode, Overlay, Selection
-from setup_check import OLLAMA_TIMEOUT_S, SetupCheckWorker, SetupReport, format_report, required_models
+from setup_check import (
+    OLLAMA_TIMEOUT_S,
+    SetupCheckWorker,
+    SetupReport,
+    download_language_pack,
+    format_report,
+    required_models,
+)
 from tray import Tray
 
 log = logging.getLogger("box_box")
@@ -77,6 +90,28 @@ def capture_screen_under_cursor() -> Capture:
     return capture.capture_screen(Rect(g.x(), g.y(), g.width(), g.height()), screen.devicePixelRatio())
 
 
+def debug_enabled() -> bool:
+    """Save captures to ./debug only when BOX_BOX_DEBUG=1."""
+    return os.environ.get("BOX_BOX_DEBUG", "") not in ("", "0")
+
+
+class ClipboardBridge(QObject):
+    """Workers call `copy(text)`; the signal delivers it to the main thread's clipboard."""
+
+    requested = Signal(str)
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self.requested.connect(self._set)
+
+    def copy(self, text: str) -> None:
+        self.requested.emit(text)
+
+    def _set(self, text: str) -> None:
+        QGuiApplication.clipboard().setText(text)
+        log.info("Clipboard set (%d chars)", len(text))
+
+
 def make_overlay(cap: Capture, mode: Mode | None) -> Overlay:
     """Build the frozen-screen overlay with the last-used mode preselected."""
     return Overlay(cap, mode or Mode.BOX)
@@ -90,11 +125,17 @@ class BoxBoxApp(QObject):
         self._app = app
         self._settings = settings
         hotkey = resolve_hotkey(settings)
+        self._clipboard = ClipboardBridge(self)
+        self._translator = ArgosTranslator()
+        self.engines = Engines(OcrEngine(), self._translator, OllamaVision())
         services = Services(
             has_permission=capture.has_screen_capture_permission,
             take_capture=capture_screen_under_cursor,
             make_overlay=make_overlay,
             on_selection=self._on_selection,
+            make_session=self._make_session,
+            download_pack=lambda src, dst, io: download_language_pack(src, dst, io.progress, io.should_stop),
+            after_download=self._translator.reload,
         )
         self.controller = Controller(hotkey.display(), self, services, Mode(settings.default_mode))
         self.controller.problem.connect(lambda t, m: self.tray.notify(t, m, error=True))
@@ -107,7 +148,19 @@ class BoxBoxApp(QObject):
         self._checker: SetupCheckWorker | None = None
         self.tray.show()
         self._start_listener(hotkey)
+        self._preload_ocr()
         self.run_setup_check(manual=False)
+
+    def _preload_ocr(self) -> None:
+        """Load RapidOCR once at startup, off the UI thread."""
+        self._ocr_loader = TaskWorker("ocr-load", lambda io: self.engines.ocr.load(), lambda: False, self)
+        self._ocr_loader.succeeded.connect(lambda _r: log_memory(log, "after OCR load"))
+        self._ocr_loader.failed.connect(
+            lambda msg: self.tray.notify("BOX BOX: OCR unavailable", msg, error=True))
+        self._ocr_loader.start()
+
+    def _make_session(self, cap: Capture, rect: Rect | None) -> Session:
+        return Session(cap, rect, self._settings, self.engines, self._clipboard.copy)
 
     def _start_listener(self, hotkey: Hotkey) -> None:
         if self._listener is not None:
@@ -132,9 +185,10 @@ class BoxBoxApp(QObject):
         self._start_listener(hotkey)
 
     def _on_selection(self, cap: Capture, selection: Selection) -> None:
-        """Phase 2: save the capture + crop to ./debug and remember the mode."""
-        full, part = capture.save_debug(cap, selection.rect)
-        log.info("Saved %s and %s", full.name, part.name)
+        """Remember the mode; with BOX_BOX_DEBUG=1 also save the capture + crop to ./debug."""
+        if debug_enabled():
+            full, part = capture.save_debug(cap, selection.rect)
+            log.info("Saved %s and %s", full.name, part.name)
         log_memory(log, "after capture")
         if self._settings.default_mode != selection.mode.value:
             self._settings.default_mode = selection.mode.value
@@ -150,7 +204,8 @@ class BoxBoxApp(QObject):
         if self._checker is not None and self._checker.isRunning():
             return
         self.tray.set_setup_status("Ollama: checking…")
-        self._checker = SetupCheckWorker(required_models(self._settings), parent=self)
+        self._checker = SetupCheckWorker(required_models(self._settings), parent=self,
+                                         target_language=resolve_language(self._settings.target_language))
         self._checker.finished_check.connect(lambda r: self._on_setup_checked(r, manual))
         self._checker.start()
 
@@ -177,6 +232,7 @@ class BoxBoxApp(QObject):
             self._checker.requestInterruption()
             self._checker.wait(int(OLLAMA_WAIT_MS))
         self.controller.cancel()
+        self.controller.wait_for_workers(2000)
         self.tray.hide()
         self._app.quit()
 

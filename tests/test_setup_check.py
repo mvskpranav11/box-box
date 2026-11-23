@@ -96,3 +96,38 @@ def test_worker_survives_factory_crash(qtbot):
         worker.start()
     worker.wait()
     assert blocker.args[0].problems[0].title == "Setup check failed"
+
+
+# ---------- language packs ----------
+
+from setup_check import can_translate_into, find_pack, language_pack_problem  # noqa: E402
+
+
+def test_can_translate_into():
+    assert can_translate_into("en", {("es", "en")})
+    assert not can_translate_into("en", set())
+    assert can_translate_into("fr", {("en", "fr")})
+    assert not can_translate_into("fr", {("es", "en")})
+
+
+def test_language_pack_problem():
+    assert language_pack_problem("en", {("fr", "en")}) is None
+    assert "Translate once" in language_pack_problem("en", set()).fix
+
+
+def test_find_pack_picks_newest():
+    index = [{"from_code": "es", "to_code": "en", "package_version": "1.0", "links": ["a"]},
+             {"from_code": "es", "to_code": "en", "package_version": "1.9", "links": ["b"]},
+             {"from_code": "es", "to_code": "en", "package_version": "1.10", "links": ["d"]},
+             {"from_code": "fr", "to_code": "en", "package_version": "1.9", "links": ["c"]}]
+    assert find_pack(index, "es", "en")["links"] == ["d"]
+    assert find_pack(index, "de", "en") is None
+
+
+def test_worker_adds_language_problem(qtbot):
+    worker = SetupCheckWorker(REQUIRED, client_factory=lambda: FakeClient(["qwen2.5:3b", "moondream"]),
+                              target_language="en", pairs_provider=set)
+    with qtbot.waitSignal(worker.finished_check, timeout=3000) as blocker:
+        worker.start()
+    worker.wait()
+    assert [p.title for p in blocker.args[0].problems] == ["No translation language packs installed"]

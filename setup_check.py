@@ -1,14 +1,20 @@
-"""First-run / on-failure checks: is Ollama running, and are the needed models pulled?
+"""First-run / on-failure checks: is Ollama running, are the needed models pulled, and is
+there an Argos language pack into the target language? Plus the one-time language-pack
+download (with progress) that the Translate chip offers.
 
-The check logic is plain Python with the Ollama client passed in, so tests can use a
-fake client. `SetupCheckWorker` runs it off the UI thread.
-Language-pack checks (Argos) are added in Phase 3.
+The check logic is plain Python with clients passed in, so tests use fakes.
+`SetupCheckWorker` runs the checks off the UI thread.
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import ssl
+import tempfile
+import urllib.request
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -110,6 +116,104 @@ def check_setup(client: OllamaLister, models: Iterable[str]) -> SetupReport:
     return SetupReport(problems)
 
 
+# ---------- language packs ----------
+
+PACK_USER_AGENT = "box-box/0.3"  # the pack server rejects Python's default User-Agent
+DOWNLOAD_CHUNK = 1 << 18
+
+
+def can_translate_into(target: str, pairs: set[tuple[str, str]]) -> bool:
+    """True if at least one installed route ends in `target` (directly or via English)."""
+    if any(dst == target for _src, dst in pairs):
+        return True
+    return target != "en" and ("en", target) in pairs
+
+
+def language_pack_problem(target: str, pairs: set[tuple[str, str]]) -> SetupProblem | None:
+    """A problem if nothing can be translated into the target language yet."""
+    if can_translate_into(target, pairs):
+        return None
+    return SetupProblem(
+        "No translation language packs installed",
+        "Press Translate once and BOX BOX will offer to download the pack "
+        "(about 60–300 MB per language, one time only).",
+    )
+
+
+def ssl_context() -> ssl.SSLContext:
+    """Certificates from certifi (python.org builds on macOS ship without system certs)."""
+    import certifi
+
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def _open(url: str, timeout: float = 60.0) -> Any:
+    request = urllib.request.Request(url, headers={"User-Agent": PACK_USER_AGENT})
+    return urllib.request.urlopen(request, context=ssl_context(), timeout=timeout)
+
+
+def find_pack(index: list[dict[str, Any]], source: str, target: str) -> dict[str, Any] | None:
+    """The newest index entry for source -> target, if any."""
+    matches = [p for p in index if p.get("from_code") == source and p.get("to_code") == target
+               and p.get("links")]
+    return max(matches, key=lambda p: version_key(str(p.get("package_version", "")))) if matches else None
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    """'1.10' > '1.9' (numeric, not text, comparison)."""
+    return tuple(int(part) if part.isdigit() else 0 for part in version.split("."))
+
+
+def download_file(url: str, dest: Path, progress: Callable[[int], None],
+                  should_stop: Callable[[], bool]) -> None:
+    """Download with percent progress; stops (and deletes the file) if should_stop()."""
+    with _open(url) as response, open(dest, "wb") as out:
+        total = int(response.headers.get("Content-Length") or 0)
+        done = 0
+        while chunk := response.read(DOWNLOAD_CHUNK):
+            if should_stop():
+                out.close()
+                dest.unlink(missing_ok=True)
+                raise InterruptedError("Download cancelled")
+            out.write(chunk)
+            done += len(chunk)
+            progress(int(done * 100 / total) if total else -1)
+
+
+def prefetch_sentence_splitter(source: str) -> None:
+    """Cache the MiniSBD model for `source` now, so translating never needs the network."""
+    from argostranslate.sbd import MiniSBDSentencizer
+    from minisbd import SBDetect, models
+
+    lang = MiniSBDSentencizer.LANGUAGE_CODE_MAPPING.get(source, source)
+    SBDetect(lang if lang in models.list_models() else "en")
+
+
+def download_language_pack(source: str, target: str, progress: Callable[[int], None],
+                           should_stop: Callable[[], bool]) -> str:
+    """Fetch the Argos index, download and install source -> target. Returns a status line."""
+    import tools.translate  # noqa: F401 - sets ARGOS_CHUNK_TYPE before Argos loads
+    import argostranslate.package as argos_package
+    import argostranslate.settings as argos_settings
+
+    with _open(argos_settings.remote_package_index, timeout=30) as response:
+        raw = response.read()
+    index = json.loads(raw)
+    Path(argos_settings.local_package_index).parent.mkdir(parents=True, exist_ok=True)
+    Path(argos_settings.local_package_index).write_bytes(raw)
+    entry = find_pack(index, source, target)
+    if entry is None:
+        raise LookupError(f"No language pack exists for {source} -> {target}")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "pack.argosmodel"
+        download_file(entry["links"][0], path, progress, should_stop)
+        progress(-1)
+        argos_package.install_from_path(path)
+    prefetch_sentence_splitter(source)
+    log.info("Installed language pack %s -> %s (v%s)", source, target, entry.get("package_version"))
+    return f"Installed {source} → {target}"
+
+
 def format_report(report: SetupReport) -> str:
     """Human-readable message for a tray notification."""
     if report.ok:
@@ -124,8 +228,15 @@ def default_client_factory() -> OllamaLister:
     return ollama.Client(timeout=OLLAMA_TIMEOUT_S)
 
 
+def default_pairs_provider() -> set[tuple[str, str]]:
+    """Installed Argos pairs (reads package metadata only)."""
+    from tools.translate import argos_packages_dir, installed_pairs_on_disk
+
+    return installed_pairs_on_disk(argos_packages_dir())
+
+
 class SetupCheckWorker(QThread):
-    """Runs `check_setup` in a background thread and emits the report."""
+    """Runs the checks in a background thread and emits the report."""
 
     finished_check = Signal(object)  # SetupReport
 
@@ -134,15 +245,23 @@ class SetupCheckWorker(QThread):
         models: list[str],
         client_factory: Callable[[], OllamaLister] = default_client_factory,
         parent: Any = None,
+        target_language: str | None = None,
+        pairs_provider: Callable[[], set[tuple[str, str]]] = default_pairs_provider,
     ) -> None:
         super().__init__(parent)
         self._models = models
         self._client_factory = client_factory
+        self._target = target_language
+        self._pairs_provider = pairs_provider
 
     def run(self) -> None:
         """Thread body: build the client, check, emit."""
         try:
             report = check_setup(self._client_factory(), self._models)
+            if self._target:
+                problem = language_pack_problem(self._target, self._pairs_provider())
+                if problem:
+                    report = SetupReport(report.problems + (problem,))
         except Exception as exc:  # noqa: BLE001 - never crash the app from the checker
             log.exception("Setup check crashed")
             report = SetupReport((SetupProblem("Setup check failed", str(exc)),))

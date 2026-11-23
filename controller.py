@@ -1,10 +1,12 @@
-"""Application state machine. Every transition is logged.
+"""Application state machine and session flow. Every transition is logged.
 
 IDLE -> SELECTING -> CHOOSING -> THINKING <-> ACTING -> ANSWERING -> IDLE
 Chip actions (no LLM): CHOOSING -> ACTING -> ANSWERING.
-Follow-ups: ANSWERING -> CHOOSING. Any state -> IDLE (Esc / finish).
-Phase 2: hotkey -> capture -> overlay (SELECTING) -> selection saved to ./debug (CHOOSING)
--> back to IDLE. The chip panel (Phase 3) will keep the session in CHOOSING instead.
+Follow-ups / another chip: ANSWERING -> CHOOSING. Any state -> IDLE (Esc / click outside).
+
+Flow (Phase 3): hotkey -> capture -> overlay (SELECTING) -> selection: OCR starts at once in a
+worker, chips appear (CHOOSING) -> chip: tool chain in a worker (ACTING), bubble shows step
+lines and the answer (ANSWERING). Esc cancels everything and drops the session.
 """
 
 from __future__ import annotations
@@ -13,9 +15,13 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Protocol
+from typing import Any
 
 from PySide6.QtCore import QObject, Signal
+
+from chips import ACTIONS, Chip, ChipOutcome
+from tools.base import Session
+from workers import TaskIO, TaskWorker
 
 log = logging.getLogger(__name__)
 
@@ -50,28 +56,21 @@ class InvalidTransition(RuntimeError):
     """Raised when a disallowed transition is requested."""
 
 
-class OverlayLike(Protocol):
-    """What the controller needs from the overlay (real: overlay.Overlay)."""
-
-    selected: Any  # Signal(Selection)
-    cancelled: Any  # Signal()
-
-    def present(self) -> None: ...
-    def close(self) -> bool: ...
-
-
 @dataclass
 class Services:
     """Side effects the controller drives; injected so the flow is unit-testable."""
 
     has_permission: Callable[[], bool]
     take_capture: Callable[[], Any]  # -> capture.Capture
-    make_overlay: Callable[[Any, Any], OverlayLike]  # (Capture, Mode) -> overlay
-    on_selection: Callable[[Any, Any], None]  # (Capture, Selection) -> None
+    make_overlay: Callable[[Any, Any], Any]  # (Capture, Mode) -> overlay.Overlay
+    on_selection: Callable[[Any, Any], None]  # (Capture, Selection) -> None (debug save, settings)
+    make_session: Callable[[Any, Any], Session]  # (Capture, Rect | None) -> Session
+    download_pack: Callable[[str, str, TaskIO], str]  # (source, target, io) -> status line
+    after_download: Callable[[], None]  # e.g. reload Argos' language list
 
 
 class Controller(QObject):
-    """Owns the current state and reacts to app events."""
+    """Owns the current state and the current capture session."""
 
     state_changed = Signal(object, object)  # (old State, new State)
     problem = Signal(str, str)  # (title, message) for a tray notification
@@ -89,12 +88,31 @@ class Controller(QObject):
         self._hotkey_label = hotkey_label
         self._services = services
         self._mode = mode  # last-used overlay.Mode
-        self._overlay: OverlayLike | None = None
+        self._overlay: Any = None
         self._capture: Any = None
+        self._session: Session | None = None
+        self._workers: set[TaskWorker] = set()
+        self._offer_data: dict[str, Any] = {}
+        self._wired_bubble: Any = None
+
+    # ----- state -----
 
     @property
     def state(self) -> State:
         return self._state
+
+    @property
+    def mode(self) -> Any:
+        """Last-used selection mode (preselected next time)."""
+        return self._mode
+
+    @property
+    def session(self) -> Session | None:
+        return self._session
+
+    @property
+    def overlay(self) -> Any:
+        return self._overlay
 
     def transition(self, dst: State) -> None:
         """Move to `dst`, logging it; raise InvalidTransition if not allowed."""
@@ -108,10 +126,7 @@ class Controller(QObject):
     def set_hotkey_label(self, label: str) -> None:
         self._hotkey_label = label
 
-    @property
-    def mode(self) -> Any:
-        """Last-used selection mode (preselected next time)."""
-        return self._mode
+    # ----- hotkey / selection -----
 
     def on_hotkey(self) -> None:
         """Hotkey handler (main thread): capture and show the overlay when idle."""
@@ -142,27 +157,139 @@ class Controller(QObject):
         overlay.present()
 
     def _on_selected(self, selection: Any) -> None:
-        if self._state is not State.SELECTING or self._services is None:
+        services = self._services
+        if self._state is not State.SELECTING or services is None or self._overlay is None:
             return
         self._mode = selection.mode
-        self._close_overlay()
+        self._overlay.lock_selection(selection)
         self.transition(State.CHOOSING)
         try:
-            self._services.on_selection(self._capture, selection)
-        except Exception as exc:  # noqa: BLE001
-            log.exception("Handling the selection failed")
-            self.problem.emit("BOX BOX: could not save capture", str(exc))
-        # Phase 2: no chip panel yet, so the session ends here.
-        self.cancel()
+            services.on_selection(self._capture, selection)
+        except Exception:  # noqa: BLE001 - debug save / settings are not critical
+            log.exception("Post-selection hook failed")
+        session = services.make_session(self._capture, selection.rect)
+        self._session = session
+        self._start_task("ocr", session, lambda io: session.ocr_lines())
+        chips = self._overlay.show_chips(ask_enabled=False)
+        chips.chosen.connect(self.on_chip)
+
+    # ----- chips -----
+
+    def on_chip(self, chip: Chip) -> None:
+        """Run a chip action in a worker and show its progress in the bubble."""
+        session, overlay = self._session, self._overlay
+        if session is None or overlay is None or chip not in ACTIONS:
+            return
+        if self._state not in (State.CHOOSING, State.ANSWERING):
+            return
+        if self._state is State.ANSWERING:
+            self.transition(State.CHOOSING)
+        self.transition(State.ACTING)
+        log.info("Chip %s", chip.value)
+        overlay.chip_panel.set_busy(True)
+        bubble = overlay.show_bubble()
+        if self._wired_bubble is not bubble:
+            bubble.offer_clicked.connect(self._on_offer)
+            self._wired_bubble = bubble
+        bubble.clear_answer()
+        bubble.set_step("")
+        action = ACTIONS[chip]
+        worker = self._start_task(chip.value, session, lambda io: action(session, io))
+        worker.step.connect(lambda text: self._if_current(session, bubble.set_step, text))
+        worker.token.connect(lambda text: self._if_current(session, self._on_token, text))
+        worker.succeeded.connect(lambda outcome: self._if_current(session, self._on_outcome, outcome))
+        worker.failed.connect(lambda msg: self._if_current(session, self._on_outcome,
+                                                           ChipOutcome(f"Something went wrong: {msg}")))
+
+    def _on_token(self, text: str) -> None:
+        if self._state is State.ACTING:
+            self.transition(State.ANSWERING)
+        self._overlay.bubble.append_text(text)
+
+    def _on_outcome(self, outcome: ChipOutcome) -> None:
+        if self._state is State.ACTING:
+            self.transition(State.ANSWERING)
+        bubble = self._overlay.bubble
+        bubble.set_text(outcome.text)  # final text (streamed answers are trimmed to a full sentence)
+        bubble.set_step(outcome.step)
+        bubble.set_payload(outcome.payload)
+        if outcome.offer:
+            key, label = outcome.offer
+            self._offer_data = outcome.data
+            bubble.show_offer(key, label)
+        self._overlay.chip_panel.set_busy(False)
+
+    def _on_offer(self, key: str) -> None:
+        if key == "describe":
+            self.on_chip(Chip.DESCRIBE)
+        elif key == "download":
+            self._download_missing(self._offer_data.get("missing", []))
+
+    def _download_missing(self, pairs: list[list[str]]) -> None:
+        session, services, overlay = self._session, self._services, self._overlay
+        if session is None or services is None or not pairs or self._state is not State.ANSWERING:
+            return
+        self.transition(State.CHOOSING)
+        self.transition(State.ACTING)
+        bubble = overlay.bubble
+        overlay.chip_panel.set_busy(True)
+
+        def download(io: TaskIO) -> str:
+            lines = []
+            for source, target in pairs:
+                io.step(f"Downloading language pack {source} → {target}…")
+                lines.append(services.download_pack(source, target, io))
+            services.after_download()
+            return "\n".join(lines)
+
+        worker = self._start_task("download", session, download)
+        worker.step.connect(lambda text: self._if_current(session, bubble.set_step, text))
+        worker.progress.connect(lambda pct: self._if_current(session, bubble.set_progress, pct))
+        worker.succeeded.connect(lambda _msg: self._if_current(session, self._after_download))
+        worker.failed.connect(lambda msg: self._if_current(session, self._on_outcome,
+                                                           ChipOutcome(f"Download failed: {msg}")))
+        bubble.set_progress(0)
+
+    def _after_download(self) -> None:
+        self._overlay.bubble.set_progress(None)
+        self.transition(State.ANSWERING)
+        self._overlay.chip_panel.set_busy(False)
+        self.on_chip(Chip.TRANSLATE)
+
+    # ----- workers -----
+
+    def _start_task(self, name: str, session: Session, fn: Callable[[TaskIO], Any]) -> TaskWorker:
+        worker = TaskWorker(name, fn, session.should_stop, self)
+        self._workers.add(worker)
+        worker.finished.connect(lambda w=worker: self._forget(w))
+        worker.start()
+        return worker
+
+    def _forget(self, worker: TaskWorker) -> None:
+        self._workers.discard(worker)
+        worker.deleteLater()
+
+    def _if_current(self, session: Session, fn: Callable[..., None], *args: Any) -> None:
+        """Only apply worker results that belong to the live session."""
+        if session is self._session and not session.should_stop():
+            fn(*args)
+
+    def wait_for_workers(self, timeout_ms: int = 3000) -> None:
+        """Block until background workers end (used on quit and in tests)."""
+        for worker in list(self._workers):
+            worker.wait(timeout_ms)
+
+    # ----- cancel -----
 
     def cancel(self) -> None:
-        """Esc / finish: close the overlay, drop the session, go back to IDLE."""
-        self._close_overlay()
-        self._capture = None
-        if self._state is not State.IDLE:
-            self.transition(State.IDLE)
-
-    def _close_overlay(self) -> None:
+        """Esc / click outside: stop workers, close the overlay, drop the session, go IDLE."""
+        if self._session is not None:
+            self._session.cancel()
+        self._session = None
         overlay, self._overlay = self._overlay, None
         if overlay is not None:
             overlay.close()
+        self._capture = None
+        self._wired_bubble = None
+        if self._state is not State.IDLE:
+            self.transition(State.IDLE)

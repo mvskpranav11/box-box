@@ -1,0 +1,67 @@
+{
+  "scale": 2,
+  "logical_size": [
+    800,
+    500
+  ],
+  "samples": [
+    {
+      "file": "1_english_paragraph.png",
+      "rect": [
+        30,
+        110,
+        520,
+        100
+      ],
+      "text": "The library opens at nine in the morning.\nStudents can borrow up to five books at once.\nPlease return them within two weeks.",
+      "language": "en"
+    },
+    {
+      "file": "2_spanish_text.png",
+      "rect": [
+        50,
+        150,
+        560,
+        110
+      ],
+      "text": "El tren sale a las ocho de la mañana.\nPor favor, compre su billete en la estación.\nGracias por viajar con nosotros.",
+      "language": "es"
+    },
+    {
+      "file": "3_french_menu.png",
+      "rect": [
+        100,
+        20,
+        600,
+        320
+      ],
+      "text": "Menu du jour\nSoupe à l'oignon 7 €\nSalade niçoise 12 €\nPoulet rôti aux herbes 18 €\nTarte aux pommes 6 €",
+      "language": "fr"
+    },
+    {
+      "file": "4_two_columns.png",
+      "rect": null,
+      "text": "Solar panels turn sunlight\ninto electricity for homes\nand small businesses.\nWind turbines work best\non open hills and coasts\nwhere the air moves fast.",
+      "language": "en"
+    },
+    {
+      "file": "5_picture_no_text.png",
+      "rect": [
+        150,
+        130,
+        600,
+        300
+      ],
+      "text": "",
+      "language": null,
+      "describe_keywords": [
+        "house",
+        "home",
+        "building",
+        "sun",
+        "roof",
+        "sky"
+      ]
+    }
+  ]
+}

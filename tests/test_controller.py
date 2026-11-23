@@ -54,92 +54,227 @@ def test_transitions_and_hotkey_logged(caplog):
     assert "Hotkey pressed (Control+Option+B)" in caplog.text
 
 
-# ---------- Phase 2 flow (fake overlay, no real screen) ----------
+# ---------- session flow: real overlay (offscreen), fake engines ----------
 
-from PySide6.QtCore import QObject, Signal  # noqa: E402
+import time  # noqa: E402
+from datetime import datetime  # noqa: E402
 
+from PIL import Image  # noqa: E402
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+
+from capture import Capture, Rect  # noqa: E402
+from chips import Chip  # noqa: E402
+from config import Settings  # noqa: E402
 from controller import Services  # noqa: E402
+from overlay import Mode, Overlay, Selection  # noqa: E402
+from tests.fakes import FakeOcr, FakeTranslator, FakeVision  # noqa: E402
+from tools.base import Engines, OcrBox, Session  # noqa: E402
 
 
-class FakeOverlay(QObject):
-    selected = Signal(object)
-    cancelled = Signal()
-
-    def __init__(self, capture, mode):
-        super().__init__()
-        self.capture, self.mode = capture, mode
-        self.presented = self.closed = False
-
-    def present(self):
-        self.presented = True
-
-    def close(self):
-        self.closed = True
-        return True
+def _capture():
+    return Capture(Image.new("RGB", (800, 600), "white"), Rect(0, 0, 400, 300), 2.0, datetime(2026, 1, 1))
 
 
-class Sel:
-    def __init__(self, mode, rect):
-        self.mode, self.rect = mode, rect
+RIGS: list = []
 
 
-def _flow(permission=True, capture_error=None):
-    made, saved = [], []
-
-    def take():
-        if capture_error:
-            raise capture_error
-        return "CAPTURE"
-
-    def make(cap, mode):
-        made.append(FakeOverlay(cap, mode))
-        return made[-1]
-
-    services = Services(lambda: permission, take, make, lambda c, s: saved.append((c, s)))
-    return Controller("X", services=services, mode="box"), made, saved
+@pytest.fixture(autouse=True)
+def _cleanup_sessions():
+    """Cancel any live session (stops workers) after each test."""
+    yield
+    while RIGS:
+        rig = RIGS.pop()
+        rig.c.cancel()
+        rig.c.wait_for_workers()
 
 
-def test_hotkey_opens_overlay_with_last_mode():
-    c, made, _ = _flow()
-    c.on_hotkey()
-    assert c.state is State.SELECTING
-    assert made[0].presented and made[0].mode == "box" and made[0].capture == "CAPTURE"
+class Rig:
+    """Controller + real Overlay + fake engines, with hooks recorded."""
+
+    def __init__(self, qtbot, permission=True, capture_error=None, ocr=None, translator=None,
+                 vision=None, download_error=None):
+        self.qtbot, self.saved, self.copied, self.downloads, self.overlays = qtbot, [], [], [], []
+        self.translator = translator or FakeTranslator()
+        self.engines = Engines(ocr or FakeOcr([OcrBox("Hola amigo, ¿cómo estás hoy?", 100, 60, 300, 90)]),
+                               self.translator, vision or FakeVision())
+
+        def take():
+            if capture_error:
+                raise capture_error
+            return _capture()
+
+        def make_overlay(cap, mode):
+            o = Overlay(cap, mode or Mode.BOX)  # deletes itself on close; not registered with qtbot
+            self.overlays.append(o)
+            return o
+
+        def download(src, dst, io):
+            if download_error:
+                raise download_error
+            io.progress(50)
+            self.downloads.append((src, dst))
+            self.translator.pairs.add((src, dst))
+            return "ok"
+
+        services = Services(
+            has_permission=lambda: permission, take_capture=take, make_overlay=make_overlay,
+            on_selection=lambda c, sel: self.saved.append(sel),
+            make_session=lambda cap, rect: Session(cap, rect, Settings(), self.engines, self.copied.append),
+            download_pack=download, after_download=lambda: None)
+        self.c = Controller("X", services=services, mode=Mode.BOX)
+        RIGS.append(self)
 
 
-def test_selection_saved_mode_remembered_back_to_idle(caplog):
+    @property
+    def overlay(self):
+        return self.overlays[-1]
+
+    def select_box(self):
+        self.c.on_hotkey()
+        o = self.overlay
+        QTest.mousePress(o, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
+        QTest.mouseMove(o, QPoint(250, 150))
+        QTest.mouseRelease(o, Qt.MouseButton.LeftButton, pos=QPoint(250, 150))
+
+    def chip(self, chip):
+        self.c.on_chip(chip)
+        self.qtbot.waitUntil(lambda: self.c.state is State.ANSWERING
+                             and self.overlay.chip_panel.buttons[Chip.COPY].isEnabled(), timeout=5000)
+        self.c.wait_for_workers()
+        self.qtbot.wait(20)
+
+
+def test_hotkey_opens_overlay_with_last_mode(qtbot):
+    r = Rig(qtbot)
+    r.c.on_hotkey()
+    assert r.c.state is State.SELECTING and r.overlay.isVisible() and r.overlay.mode is Mode.BOX
+
+
+def test_selection_starts_ocr_and_shows_chips(qtbot, caplog):
     caplog.set_level(logging.INFO)
-    c, made, saved = _flow()
-    c.on_hotkey()
-    sel = Sel("full", None)
-    made[0].selected.emit(sel)
-    assert saved == [("CAPTURE", sel)]
-    assert made[0].closed and c.state is State.IDLE and c.mode == "full"
-    assert "SELECTING -> CHOOSING" in caplog.text and "CHOOSING -> IDLE" in caplog.text
+    r = Rig(qtbot)
+    r.select_box()
+    assert r.c.state is State.CHOOSING and r.saved == [Selection(Mode.BOX, Rect(50, 50, 200, 100))]
+    assert r.overlay.chip_panel is not None and r.overlay.chip_panel.isVisible()
+    qtbot.waitUntil(lambda: r.c.session.ocr_ready, timeout=3000)
+    assert "SELECTING -> CHOOSING" in caplog.text
 
 
-def test_cancel_closes_overlay():
-    c, made, saved = _flow()
-    c.on_hotkey()
-    made[0].cancelled.emit()
-    assert made[0].closed and c.state is State.IDLE and saved == []
+def test_copy_chip_copies_only_text(qtbot):
+    r = Rig(qtbot)
+    r.select_box()
+    r.chip(Chip.COPY)
+    b = r.overlay.bubble
+    assert r.copied == ["Hola amigo, ¿cómo estás hoy?"]
+    assert b.step.text() == "Copied" and b.text.startswith("Copied (1 line)")
+    assert b.payload == "Hola amigo, ¿cómo estás hoy?"
 
 
-def test_hotkey_ignored_while_selecting():
-    c, made, _ = _flow()
-    c.on_hotkey()
-    c.on_hotkey()
-    assert len(made) == 1
+def test_translate_chip(qtbot):
+    r = Rig(qtbot)
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    b = r.overlay.bubble
+    assert b.step.text() == "Translated from Spanish" and b.text == "[es->en] Hola amigo, ¿cómo estás hoy?"
+
+
+def test_describe_chip_streams(qtbot):
+    r = Rig(qtbot)
+    r.select_box()
+    r.chip(Chip.DESCRIBE)
+    assert r.overlay.bubble.text == "A red circle." and r.overlay.bubble.payload == "A red circle."
+
+
+def test_no_text_offers_describe(qtbot):
+    r = Rig(qtbot, ocr=FakeOcr([]))
+    r.select_box()
+    r.chip(Chip.COPY)
+    b = r.overlay.bubble
+    assert b.text == "No text found in this area" and b.offer.isVisibleTo(b) and r.copied == []
+    b.offer.click()
+    qtbot.waitUntil(lambda: b.text == "A red circle.", timeout=5000)
+    r.c.wait_for_workers()
+
+
+def test_missing_pack_download_then_translate(qtbot):
+    r = Rig(qtbot, translator=FakeTranslator(pairs=[]))
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    b = r.overlay.bubble
+    assert "Missing language pack" in b.text and b.offer.text() == "Download language pack"
+    b.offer.click()
+    qtbot.waitUntil(lambda: b.step.text() == "Translated from Spanish", timeout=5000)
+    r.c.wait_for_workers()
+    assert r.downloads == [("es", "en")]
+
+
+def test_download_failure_reported(qtbot):
+    r = Rig(qtbot, translator=FakeTranslator(pairs=[]), download_error=OSError("offline"))
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    r.overlay.bubble.offer.click()
+    qtbot.waitUntil(lambda: "Download failed: offline" in r.overlay.bubble.text, timeout=5000)
+
+
+def test_tool_error_shown_not_crash(qtbot):
+    r = Rig(qtbot, vision=FakeVision(error=RuntimeError("Ollama is not running")))
+    r.select_box()
+    r.chip(Chip.DESCRIBE)
+    assert "Ollama is not running" in r.overlay.bubble.text and r.c.state is State.ANSWERING
+
+
+def test_second_chip_after_answer(qtbot, caplog):
+    caplog.set_level(logging.INFO)
+    r = Rig(qtbot)
+    r.select_box()
+    r.chip(Chip.COPY)
+    r.chip(Chip.TRANSLATE)
+    assert "ANSWERING -> CHOOSING" in caplog.text and r.overlay.bubble.step.text() == "Translated from Spanish"
+
+
+def test_esc_mid_action_cancels(qtbot):
+    class SlowVision(FakeVision):
+        def describe(self, png, prompt, on_token, should_stop):
+            for _ in range(200):
+                if should_stop():
+                    from tools.base import Cancelled
+                    raise Cancelled()
+                time.sleep(0.01)
+            return "late"
+
+    r = Rig(qtbot, vision=SlowVision())
+    r.select_box()
+    r.c.on_chip(Chip.DESCRIBE)
+    overlay = r.overlay
+    QTest.keyClick(overlay, Qt.Key.Key_Escape)
+    assert r.c.state is State.IDLE and r.c.session is None
+    r.c.wait_for_workers()  # worker sees the cancel and stops quickly
+
+
+def test_click_outside_cancels(qtbot):
+    r = Rig(qtbot)
+    r.select_box()
+    QTest.mouseClick(r.overlay, Qt.MouseButton.LeftButton, pos=QPoint(390, 10))
+    assert r.c.state is State.IDLE
+
+
+def test_hotkey_ignored_while_busy(qtbot):
+    r = Rig(qtbot)
+    r.c.on_hotkey()
+    r.c.on_hotkey()
+    assert len(r.overlays) == 1
 
 
 def test_missing_permission_stays_idle(qtbot):
-    c, made, _ = _flow(permission=False)
-    with qtbot.waitSignal(c.permission_missing):
-        c.on_hotkey()
-    assert c.state is State.IDLE and made == []
+    r = Rig(qtbot, permission=False)
+    with qtbot.waitSignal(r.c.permission_missing):
+        r.c.on_hotkey()
+    assert r.c.state is State.IDLE and r.overlays == []
 
 
 def test_capture_error_reported(qtbot):
-    c, made, _ = _flow(capture_error=OSError("boom"))
-    with qtbot.waitSignal(c.problem) as blocker:
-        c.on_hotkey()
-    assert "boom" in blocker.args[1] and c.state is State.IDLE and made == []
+    r = Rig(qtbot, capture_error=OSError("boom"))
+    with qtbot.waitSignal(r.c.problem) as blocker:
+        r.c.on_hotkey()
+    assert "boom" in blocker.args[1] and r.c.state is State.IDLE
