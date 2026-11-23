@@ -1,0 +1,98 @@
+from types import SimpleNamespace
+
+import pytest
+
+from config import Settings
+from setup_check import (
+    SetupCheckWorker,
+    check_setup,
+    format_report,
+    installed_model_names,
+    missing_models,
+    normalize_model_name,
+    required_models,
+)
+
+
+class FakeClient:
+    """Stand-in for ollama.Client: returns models or raises."""
+
+    def __init__(self, names=(), error=None):
+        self._names = names
+        self._error = error
+
+    def list(self):
+        if self._error:
+            raise self._error
+        return SimpleNamespace(models=[SimpleNamespace(model=n) for n in self._names])
+
+
+REQUIRED = ["qwen2.5:3b", "moondream"]
+
+
+def test_normalize():
+    assert normalize_model_name("moondream") == "moondream:latest"
+    assert normalize_model_name(" Qwen2.5:3b ") == "qwen2.5:3b"
+
+
+def test_installed_names_object_and_dict_forms():
+    obj = SimpleNamespace(models=[SimpleNamespace(model="a:1")])
+    assert installed_model_names(obj) == ["a:1"]
+    assert installed_model_names({"models": [{"name": "b:2"}, {"model": "c"}]}) == ["b:2", "c"]
+    assert installed_model_names({}) == []
+
+
+def test_missing_models_tag_matching():
+    assert missing_models(REQUIRED, ["moondream:latest", "qwen2.5:3b"]) == []
+    assert missing_models(REQUIRED, ["qwen2.5:7b", "moondream:latest"]) == ["qwen2.5:3b"]
+    assert missing_models(["moondream:v2"], ["moondream:latest"]) == ["moondream:v2"]
+
+
+def test_required_models_follow_settings():
+    assert required_models(Settings()) == ["qwen2.5:3b", "moondream"]
+    assert required_models(Settings(agent_model="llama3.2:3b"))[0] == "llama3.2:3b"
+
+
+def test_all_ok():
+    report = check_setup(FakeClient(["qwen2.5:3b", "moondream:latest"]), REQUIRED)
+    assert report.ok
+    assert "all models are installed" in format_report(report)
+
+
+def test_ollama_down():
+    report = check_setup(FakeClient(error=ConnectionError("refused")), REQUIRED)
+    assert not report.ok
+    msg = format_report(report)
+    assert "Ollama is not running" in msg and "ollama serve" in msg and "ollama.com" in msg
+
+
+def test_other_client_error():
+    report = check_setup(FakeClient(error=RuntimeError("500")), REQUIRED)
+    assert report.problems[0].title == "Could not talk to Ollama"
+
+
+def test_models_missing_gives_pull_commands():
+    report = check_setup(FakeClient(["qwen2.5:7b"]), REQUIRED)
+    msg = format_report(report)
+    assert "ollama pull qwen2.5:3b" in msg and "ollama pull moondream" in msg
+    assert len(report.problems) == 2
+
+
+def test_worker_emits_report(qtbot):
+    worker = SetupCheckWorker(REQUIRED, client_factory=lambda: FakeClient(["qwen2.5:3b"]))
+    with qtbot.waitSignal(worker.finished_check, timeout=3000) as blocker:
+        worker.start()
+    worker.wait()
+    report = blocker.args[0]
+    assert [p.title for p in report.problems] == ["Model moondream is not installed"]
+
+
+def test_worker_survives_factory_crash(qtbot):
+    def boom():
+        raise OSError("no client")
+
+    worker = SetupCheckWorker(REQUIRED, client_factory=boom)
+    with qtbot.waitSignal(worker.finished_check, timeout=3000) as blocker:
+        worker.start()
+    worker.wait()
+    assert blocker.args[0].problems[0].title == "Setup check failed"

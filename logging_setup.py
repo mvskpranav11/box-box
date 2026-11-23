@@ -1,4 +1,4 @@
-"""Logging configuration: rotating file log + console, with API-key redaction."""
+"""Logging configuration: rotating file log + console, key redaction, RAM usage logging."""
 
 from __future__ import annotations
 
@@ -25,6 +25,19 @@ class RedactingFormatter(logging.Formatter):
         return redact(super().format(record))
 
 
+def rss_mb() -> float:
+    """Resident memory of this process in MB."""
+    import psutil
+
+    return psutil.Process().memory_info().rss / (1024 * 1024)
+
+
+def log_memory(logger: logging.Logger, label: str) -> None:
+    """Log this process's RAM usage at debug level (cheap no-op when debug is off)."""
+    if logger.isEnabledFor(logging.DEBUG):
+        logger.debug("RAM %s: %.0f MB", label, rss_mb())
+
+
 def log_file_path() -> Path:
     """Return the path of the main log file."""
     return app_dir() / "logs" / "box_box.log"
@@ -47,6 +60,6 @@ def setup_logging(level: int = logging.INFO) -> Path:
     root.addHandler(file_handler)
     root.addHandler(console_handler)
     # Third-party HTTP logs can include request details; keep them quiet.
-    for noisy in ("httpx", "httpcore", "anthropic"):
+    for noisy in ("httpx", "httpcore", "ollama"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     return path

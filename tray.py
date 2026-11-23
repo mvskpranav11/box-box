@@ -33,9 +33,9 @@ def make_tray_icon() -> QIcon:
 
 
 class Tray(QObject):
-    """Tray icon with: status line, Hotkey…, Change API key…, Quit."""
+    """Tray icon with: hotkey line, setup line, Hotkey…, Check setup, Quit."""
 
-    change_key_requested = Signal()
+    setup_check_requested = Signal()
     hotkey_changed = Signal(object)  # Hotkey
     quit_requested = Signal()
 
@@ -48,9 +48,12 @@ class Tray(QObject):
         self._status = QAction("", self._menu)
         self._status.setEnabled(False)
         self._menu.addAction(self._status)
+        self._setup_status = QAction("Ollama: checking…", self._menu)
+        self._setup_status.setEnabled(False)
+        self._menu.addAction(self._setup_status)
         self._menu.addSeparator()
         self._menu.addAction("Hotkey…", lambda: self.open_hotkey_setting())
-        self._menu.addAction("Change API key…", self.change_key_requested.emit)
+        self._menu.addAction("Check setup", self.setup_check_requested.emit)
         self._menu.addSeparator()
         self._menu.addAction("Quit BOX BOX", self.quit_requested.emit)
         self.icon.setContextMenu(self._menu)
@@ -70,6 +73,10 @@ class Tray(QObject):
     def set_hotkey(self, hotkey: Hotkey) -> None:
         self._hotkey = hotkey
         self._refresh_status()
+
+    def set_setup_status(self, text: str) -> None:
+        """Update the disabled 'Ollama: …' line in the menu."""
+        self._setup_status.setText(text)
 
     def _refresh_status(self) -> None:
         self._status.setText(f"BOX BOX — hotkey {self._hotkey.display()}")

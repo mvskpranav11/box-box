@@ -1,6 +1,6 @@
 """User settings for BOX BOX, stored as JSON in ~/.box_box/settings.json.
 
-Secrets (the API key) are NOT stored here; see api_key.py.
+Ollama model names live here too; nothing secret is stored (the app is offline).
 """
 
 from __future__ import annotations
@@ -17,7 +17,9 @@ log = logging.getLogger(__name__)
 
 VALID_MODES = ("box", "full")
 VALID_ANSWER_LENGTHS = ("short", "detailed")
-DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_AGENT_MODEL = "qwen2.5:3b"
+VISION_MODEL = "moondream"
+DEFAULT_TARGET_LANGUAGE = "English"
 
 
 def app_dir() -> Path:
@@ -48,9 +50,9 @@ class Settings:
     voice_reply: bool = False
     default_mode: str = "box"
     hotkey: str = field(default_factory=default_hotkey)
+    target_language: str = DEFAULT_TARGET_LANGUAGE
+    agent_model: str = DEFAULT_AGENT_MODEL
     answer_length: str = "short"
-    tts_engine: str = "pyttsx3"
-    model: str = DEFAULT_MODEL
 
 
 def _coerce(name: str, value: Any, default: Any) -> Any:

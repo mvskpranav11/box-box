@@ -1,7 +1,8 @@
 """Application state machine. Every transition is logged.
 
-IDLE -> SELECTING -> ASKING -> THINKING <-> ACTING -> ANSWERING -> IDLE
-ANSWERING -> ASKING (follow-up); any state -> IDLE (Esc).
+IDLE -> SELECTING -> CHOOSING -> THINKING <-> ACTING -> ANSWERING -> IDLE
+Chip actions (no LLM): CHOOSING -> ACTING -> ANSWERING.
+Follow-ups: ANSWERING -> CHOOSING. Any state -> IDLE (Esc / finish).
 Phase 1 only reacts to the hotkey by logging; later phases drive the full flow.
 """
 
@@ -20,7 +21,7 @@ class State(Enum):
 
     IDLE = "IDLE"
     SELECTING = "SELECTING"
-    ASKING = "ASKING"
+    CHOOSING = "CHOOSING"
     THINKING = "THINKING"
     ACTING = "ACTING"
     ANSWERING = "ANSWERING"
@@ -28,11 +29,11 @@ class State(Enum):
 
 ALLOWED: dict[State, frozenset[State]] = {
     State.IDLE: frozenset({State.SELECTING}),
-    State.SELECTING: frozenset({State.ASKING}),
-    State.ASKING: frozenset({State.THINKING}),
+    State.SELECTING: frozenset({State.CHOOSING}),
+    State.CHOOSING: frozenset({State.THINKING, State.ACTING}),
     State.THINKING: frozenset({State.ACTING, State.ANSWERING}),
-    State.ACTING: frozenset({State.THINKING}),
-    State.ANSWERING: frozenset({State.ASKING}),
+    State.ACTING: frozenset({State.THINKING, State.ANSWERING}),
+    State.ANSWERING: frozenset({State.CHOOSING}),
 }
 
 

@@ -1,6 +1,6 @@
 import logging
 
-from logging_setup import RedactingFormatter, redact, setup_logging
+from logging_setup import RedactingFormatter, log_memory, redact, rss_mb, setup_logging
 
 
 def test_redact():
@@ -28,3 +28,14 @@ def test_setup_logging_writes_redacted_file(isolated_home):
     text = path.read_text()
     assert "topsecret" not in text and "sk-ant-***" in text
     logging.getLogger().handlers.clear()
+
+
+def test_log_memory_debug_only(caplog):
+    logger = logging.getLogger("mem")
+    caplog.set_level(logging.INFO, logger="mem")
+    log_memory(logger, "x")
+    assert "RAM" not in caplog.text
+    caplog.set_level(logging.DEBUG, logger="mem")
+    log_memory(logger, "startup")
+    assert "RAM startup:" in caplog.text
+    assert rss_mb() > 1

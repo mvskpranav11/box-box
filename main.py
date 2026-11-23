@@ -6,17 +6,17 @@ import logging
 import sys
 
 from PySide6.QtCore import QObject, QTimer
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
-from api_key import KeySource, KeyStatus, get_api_key, validate_key
 from config import Settings, default_hotkey, load_settings, save_settings, settings_path
 from controller import Controller
 from hotkey import Hotkey, HotkeyError, HotkeyListener, parse_hotkey
-from key_dialog import ApiKeyDialog
-from logging_setup import setup_logging
+from logging_setup import log_memory, setup_logging
+from setup_check import OLLAMA_TIMEOUT_S, SetupCheckWorker, SetupReport, format_report, required_models
 from tray import Tray
 
 log = logging.getLogger("box_box")
+OLLAMA_WAIT_MS = (OLLAMA_TIMEOUT_S + 1) * 1000
 
 
 def hide_dock_icon() -> None:
@@ -43,30 +43,6 @@ def resolve_hotkey(settings: Settings) -> Hotkey:
         return parse_hotkey(settings.hotkey)
 
 
-def ensure_api_key() -> bool:
-    """Make sure a valid key is available; show the setup dialog if not.
-
-    Returns False if the user cancelled without providing a key.
-    """
-    found = get_api_key()
-    reason = ""
-    if found:
-        key, source = found
-        result = validate_key(key)
-        if result.ok:
-            log.info("API key OK (source: %s)", source.value)
-            return True
-        if result.status is KeyStatus.NETWORK_ERROR:
-            log.warning("Could not validate API key (offline?); continuing with saved key")
-            return True
-        log.warning("Saved API key rejected (%s, source: %s)", result.status.value, source.value)
-        reason = "Your saved API key no longer works." if source is KeySource.KEYCHAIN else \
-            "The ANTHROPIC_API_KEY environment key was rejected."
-    else:
-        log.info("No API key found; showing setup dialog")
-    return ApiKeyDialog(reason).exec() == QDialog.DialogCode.Accepted
-
-
 class BoxBoxApp(QObject):
     """Wires settings, tray, hotkey listener and controller together."""
 
@@ -77,12 +53,14 @@ class BoxBoxApp(QObject):
         hotkey = resolve_hotkey(settings)
         self.controller = Controller(hotkey.display(), self)
         self.tray = Tray(hotkey, self)
-        self.tray.change_key_requested.connect(self._change_key)
+        self.tray.setup_check_requested.connect(lambda: self.run_setup_check(manual=True))
         self.tray.hotkey_changed.connect(self._apply_hotkey)
         self.tray.quit_requested.connect(self._quit)
         self._listener: HotkeyListener | None = None
+        self._checker: SetupCheckWorker | None = None
         self.tray.show()
         self._start_listener(hotkey)
+        self.run_setup_check(manual=False)
 
     def _start_listener(self, hotkey: Hotkey) -> None:
         if self._listener is not None:
@@ -106,14 +84,36 @@ class BoxBoxApp(QObject):
         self.controller.set_hotkey_label(hotkey.display())
         self._start_listener(hotkey)
 
-    def _change_key(self) -> None:
-        if ApiKeyDialog().exec() == QDialog.DialogCode.Accepted:
-            self.tray.notify("BOX BOX", "API key updated.")
+    def run_setup_check(self, manual: bool) -> None:
+        """Check Ollama + models in a worker; report via the tray."""
+        if self._checker is not None and self._checker.isRunning():
+            return
+        self.tray.set_setup_status("Ollama: checking…")
+        self._checker = SetupCheckWorker(required_models(self._settings), parent=self)
+        self._checker.finished_check.connect(lambda r: self._on_setup_checked(r, manual))
+        self._checker.start()
+
+    def _on_setup_checked(self, report: SetupReport, manual: bool) -> None:
+        message = format_report(report)
+        log_memory(log, "after setup check")
+        if report.ok:
+            log.info("Setup check OK: %s", message)
+            self.tray.set_setup_status("Ollama: ready")
+            if manual:
+                self.tray.notify("BOX BOX: setup OK", message)
+            return
+        for problem in report.problems:
+            log.warning("Setup problem: %s. Fix: %s", problem.title, problem.fix)
+        self.tray.set_setup_status(f"Ollama: {report.problems[0].title.lower()}")
+        self.tray.notify("BOX BOX: setup needed", message, error=True)
 
     def _quit(self) -> None:
         log.info("Quitting")
         if self._listener is not None:
             self._listener.stop()
+        if self._checker is not None:
+            self._checker.requestInterruption()
+            self._checker.wait(int(OLLAMA_WAIT_MS))
         self.tray.hide()
         self._app.quit()
 
@@ -122,6 +122,7 @@ def main() -> int:
     """Start the app; returns the process exit code."""
     log_path = setup_logging()
     log.info("BOX BOX starting (log: %s)", log_path)
+    log_memory(log, "startup")
     app = QApplication(sys.argv)
     app.setApplicationName("BOX BOX")
     app.setQuitOnLastWindowClosed(False)
@@ -134,10 +135,6 @@ def main() -> int:
     settings = load_settings()
     if not settings_path().exists():
         save_settings(settings)
-
-    if not ensure_api_key():
-        log.info("No API key provided; exiting")
-        return 1
 
     box_box = BoxBoxApp(app, settings)  # noqa: F841 - keep a reference alive
     log.info("Ready. Press %s.", parse_hotkey(settings.hotkey).display())
