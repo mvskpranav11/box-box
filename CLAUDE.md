@@ -188,5 +188,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   setting (default qwen2.5vl:3b). Approved.
 - Phase 5 (voice input): approved.
 - Phase 6 (spoken reply): approved.
-- Phase 7 (polish + eval): setup window, settings window, error audit, README, eval script.
+- Phase 7 (polish + eval): built, awaiting user approval. eval 25/25 (+1 quality-only wrong);
+  fresh clone → README steps → 268 tests pass, app starts/quits. Ctrl+C handler now installed
+  before startup (an early Ctrl+C during a ~16 s cold first start was lost).
   `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.
