@@ -155,8 +155,10 @@ def test_describe_streams_and_uses_prompt(make_session):
     assert vision.prompts == ["What animal?"]
 
 
-def test_build_prompt_default():
-    assert build_prompt(None) == DEFAULT_PROMPT and build_prompt("  ") == DEFAULT_PROMPT
+def test_build_prompt_per_model():
+    assert build_prompt(None) == DEFAULT_PROMPT and build_prompt("  ", "moondream:latest") == DEFAULT_PROMPT
+    assert build_prompt(None, "qwen2.5vl:3b") == "Describe this image in two or three sentences."
+    assert build_prompt("Which car is this?", "qwen2.5vl:3b") == "Which car is this?"
 
 
 def test_trim_to_sentence():

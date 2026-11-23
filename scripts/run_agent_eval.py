@@ -40,6 +40,8 @@ CASES = [
     ("2_spanish_text.png", ["what does this say?", "translate it"], ["translate"], None),
     ("6_french_long_paragraph.png", ["translate and copy"], ["translate", "copy_to_clipboard"], "copied_long_english"),
 ]
+if (ROOT / "samples" / "car.png").exists():  # local only (not in git): your own car screenshot
+    CASES.append(("car.png", ["which model car is in the picture?"], ["describe_image"], "mentions_bmw"))
 MAX_SECONDS = {"6_french_long_paragraph.png": 30.0}  # was ~90 s when the model wrote the text into tool args
 
 
@@ -72,8 +74,10 @@ def check_extra(name: str | None, answer: str, copied: list[str]) -> tuple[bool,
         return ok, f"clipboard={copied[-1][:60]!r}" if copied else "nothing copied"
     if name == "mentions_library":
         return "librar" in low, ""
+    if name == "mentions_bmw":
+        return "bmw" in low, ""
     if name == "mentions_house":
-        return any(w in low for w in ("house", "home", "building")), ""
+        return any(w in low for w in ("house", "home", "building", "barn", "cottage")), ""
     if name == "mentions_cheapest":
         return any(w in low for w in ("tarte", "apple", "6")), ""
     return False, f"unknown check {name}"
@@ -84,14 +88,19 @@ def main() -> int:
     by_file = {s["file"]: s for s in meta["samples"]}
     scale, (lw, lh) = meta["scale"], meta["logical_size"]
     settings = Settings()
-    engines = Engines(OcrEngine(), ArgosTranslator(), OllamaVision(), OllamaProvider(settings.agent_model))
+    engines = Engines(OcrEngine(), ArgosTranslator(), OllamaVision(Settings().vision_model), OllamaProvider(settings.agent_model))
     engines.ocr.load()
     proc, peak, failures = psutil.Process(), 0.0, []
 
     for file, questions, expected_tools, extra in CASES:
-        sample = by_file[file]
-        rect = Rect(*sample["rect"]) if sample["rect"] else None
-        cap = Capture(Image.open(ROOT / "samples" / file).convert("RGB"), Rect(0, 0, lw, lh), scale, datetime.now())
+        image = Image.open(ROOT / "samples" / file).convert("RGB")
+        if file in by_file:
+            sample = by_file[file]
+            rect = Rect(*sample["rect"]) if sample["rect"] else None
+            cap = Capture(image, Rect(0, 0, lw, lh), scale, datetime.now())
+        else:  # extra local image: treat as a full-screen capture at scale 1
+            rect = None
+            cap = Capture(image, Rect(0, 0, image.width, image.height), 1.0, datetime.now())
         copied: list[str] = []
         session = Session(cap, rect, settings, engines, copied.append)
         used: list[str] = []

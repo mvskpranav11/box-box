@@ -128,7 +128,7 @@ class BoxBoxApp(QObject):
         hotkey = resolve_hotkey(settings)
         self._clipboard = ClipboardBridge(self)
         self._translator = ArgosTranslator()
-        self.engines = Engines(OcrEngine(), self._translator, OllamaVision(),
+        self.engines = Engines(OcrEngine(), self._translator, OllamaVision(settings.vision_model),
                                OllamaProvider(settings.agent_model))
         services = Services(
             has_permission=capture.has_screen_capture_permission,

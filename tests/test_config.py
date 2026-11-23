@@ -14,6 +14,7 @@ def test_defaults_when_missing(tmp_path):
     assert s == Settings()
     assert s.agent_model == DEFAULT_AGENT_MODEL == "qwen2.5:3b"
     assert s.target_language == DEFAULT_TARGET_LANGUAGE == "English"
+    assert s.vision_model == "qwen2.5vl:3b"
     assert s.default_mode == "box"
     assert s.voice_reply is False
 

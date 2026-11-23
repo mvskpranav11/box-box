@@ -49,7 +49,8 @@ def test_missing_models_tag_matching():
 
 
 def test_required_models_follow_settings():
-    assert required_models(Settings()) == ["qwen2.5:3b", "moondream"]
+    assert required_models(Settings()) == ["qwen2.5:3b", "qwen2.5vl:3b"]
+    assert required_models(Settings(vision_model="moondream"))[1] == "moondream"
     assert required_models(Settings(agent_model="llama3.2:3b"))[0] == "llama3.2:3b"
 
 

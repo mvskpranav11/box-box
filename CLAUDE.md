@@ -97,6 +97,12 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   Failed downloads hide the progress bar and offer "Retry download".
   Installed pairs read from package metadata.json (no heavy import). Route: direct, else via en.
   langdetect seeded (0); codes mapped (zh-cn→zh, zh-tw→zt, no→nb).
+- Vision model = `settings.vision_model`, default **qwen2.5vl:3b** (user chose after a comparison:
+  answers focused questions — "BMW M3" for a car photo, "6 €" from a menu — where moondream returned
+  nothing; but ~20–30 s per new image vs 4–7 s, ~3.0 GB in Ollama vs 1.2 GB; peak total ≈ 4.1 GB,
+  just over the ~4 GB target). `moondream` stays selectable for speed/RAM. qwen2.5vl has no tool
+  calling, so qwen2.5:3b remains the agent. Prompt: plain "Describe this image." for moondream,
+  "…in two or three sentences." for others. `samples/car.png` is local only (gitignored).
 - moondream: prompt must stay plain ("Describe this image." / the raw question) — longer
   instructions garbled the output. It returns an EMPTY answer to most specific questions
   ("What model of car…", "What color is…"), so describe_image retries with "Describe this image."
@@ -141,5 +147,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 1 (offline skeleton): approved 2026-11-23.
 - Phase 2 (capture + overlay): approved.
 - Phase 3 (tools + chips, no LLM): approved.
-- Phase 4 (local agent): built; fixed "stuck on Thinking…" (long tool args). Awaiting approval.
+- Phase 4 (local agent): built; fixed "stuck on Thinking…" (long tool args); vision model now a
+  setting (default qwen2.5vl:3b). Awaiting approval.
   `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.

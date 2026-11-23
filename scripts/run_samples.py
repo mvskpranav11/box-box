@@ -79,7 +79,7 @@ def ollama_model_gb() -> str:
 def main() -> int:
     meta = json.loads((ROOT / "samples" / "samples.json").read_text(encoding="utf-8"))
     scale, (lw, lh) = meta["scale"], meta["logical_size"]
-    engines = Engines(OcrEngine(), ArgosTranslator(), OllamaVision())
+    engines = Engines(OcrEngine(), ArgosTranslator(), OllamaVision(Settings().vision_model))
     peak = Peak()
     t = time.perf_counter()
     engines.ocr.load()

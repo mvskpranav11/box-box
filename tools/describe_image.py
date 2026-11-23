@@ -1,4 +1,5 @@
-"""describe_image: send the capture to moondream (via Ollama) and return a short description."""
+"""describe_image: send the capture to the vision model (settings.vision_model, via Ollama:
+qwen2.5vl:3b by default, moondream optional) and return a short description or answer."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from config import VISION_MODEL
+from config import DEFAULT_VISION_MODEL
 from tools.base import Cancelled, Session, TokenSink, Tool, ToolResult
 from utils.image import to_png_bytes, vision_image
 
@@ -16,18 +17,25 @@ log = logging.getLogger(__name__)
 VISION_KEEP_ALIVE = "30s"  # free moondream's RAM soon after use (8 GB laptops)
 VISION_TIMEOUT_S = 180.0
 # moondream is very prompt-sensitive: longer instructions ("briefly, in two or three
-# sentences") produced garbled openings in testing; the plain prompt is reliable.
+# sentences") produced garbled openings in testing; the plain prompt is reliable for it.
 DEFAULT_PROMPT = "Describe this image."
+BRIEF_PROMPT = "Describe this image in two or three sentences."  # fine for qwen2.5vl
 MAX_TOKENS = 160
 # moondream (via Ollama) returns an empty answer for most specific questions ("What model of car
 # is this?", "What color is the house?"); a reply shorter than this falls back to DEFAULT_PROMPT.
 MIN_ANSWER_WORDS = 4
 
 
-def build_prompt(question: str | None) -> str:
-    """Prompt for moondream: the focus question as-is, otherwise a plain description request."""
+def is_moondream(model: str) -> bool:
+    return model.strip().lower().startswith("moondream")
+
+
+def build_prompt(question: str | None, model: str = "moondream") -> str:
+    """The focus question as-is, otherwise a description request (plain one for moondream)."""
     question = (question or "").strip()
-    return question or DEFAULT_PROMPT
+    if question:
+        return question
+    return DEFAULT_PROMPT if is_moondream(model) else BRIEF_PROMPT
 
 
 def trim_to_sentence(text: str) -> str:
@@ -40,11 +48,15 @@ def trim_to_sentence(text: str) -> str:
 
 
 class OllamaVision:
-    """moondream through the Ollama client, streaming tokens."""
+    """The vision model through the Ollama client, streaming tokens."""
 
-    def __init__(self, model: str = VISION_MODEL, client_factory: Callable[[], Any] | None = None) -> None:
+    def __init__(self, model: str = DEFAULT_VISION_MODEL, client_factory: Callable[[], Any] | None = None) -> None:
         self._model = model
         self._client_factory = client_factory
+
+    @property
+    def model(self) -> str:
+        return self._model
 
     def _client(self) -> Any:
         if self._client_factory is not None:
@@ -82,7 +94,7 @@ class OllamaVision:
             if exc.status_code == 404:
                 raise RuntimeError(f"Model {self._model} is not installed. Run: ollama pull {self._model}") from exc
             raise
-        log.info("moondream: first token %.1f s, total %.1f s",
+        log.info("%s: first token %.1f s, total %.1f s", self._model,
                  first or 0.0, time.perf_counter() - start)
         return trim_to_sentence("".join(parts))
 
@@ -101,12 +113,12 @@ class DescribeImageTool(Tool):
         png = to_png_bytes(vision_image(session.capture, session.rect))
         sink = on_token or (lambda _t: None)
         vision = session.engines.vision
-        prompt = build_prompt(args.get("question"))
+        prompt = build_prompt(args.get("question"), getattr(vision, "model", "moondream"))
         text = vision.describe(png, prompt, sink, session.should_stop)
         session.check()
         fallback = False
-        if len(text.split()) < MIN_ANSWER_WORDS and prompt != DEFAULT_PROMPT:
-            log.info("moondream gave %r to a focused question; asking for a plain description", text)
+        if len(text.split()) < MIN_ANSWER_WORDS and prompt not in (DEFAULT_PROMPT, BRIEF_PROMPT):
+            log.info("Vision model gave %r to a focused question; asking for a plain description", text)
             text = vision.describe(png, DEFAULT_PROMPT, sink, session.should_stop)
             session.check()
             fallback = True

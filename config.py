@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 VALID_MODES = ("box", "full")
 VALID_ANSWER_LENGTHS = ("short", "detailed")
 DEFAULT_AGENT_MODEL = "qwen2.5:3b"
-VISION_MODEL = "moondream"
+DEFAULT_VISION_MODEL = "qwen2.5vl:3b"  # better at specific questions; "moondream" is faster
 DEFAULT_TARGET_LANGUAGE = "English"
 
 
@@ -52,6 +52,7 @@ class Settings:
     hotkey: str = field(default_factory=default_hotkey)
     target_language: str = DEFAULT_TARGET_LANGUAGE
     agent_model: str = DEFAULT_AGENT_MODEL
+    vision_model: str = DEFAULT_VISION_MODEL
     answer_length: str = "short"
 
 

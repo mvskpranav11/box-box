@@ -20,7 +20,7 @@ from typing import Any, Protocol
 
 from PySide6.QtCore import QThread, Signal
 
-from config import VISION_MODEL, Settings
+from config import Settings
 
 log = logging.getLogger(__name__)
 
@@ -85,8 +85,8 @@ def missing_models(required: Iterable[str], installed: Iterable[str]) -> list[st
 
 
 def required_models(settings: Settings) -> list[str]:
-    """Models BOX BOX needs: the agent model and the vision model."""
-    return [settings.agent_model, VISION_MODEL]
+    """Models BOX BOX needs: the agent model and the vision model (both from settings)."""
+    return [settings.agent_model, settings.vision_model]
 
 
 def ollama_down_problem() -> SetupProblem:
