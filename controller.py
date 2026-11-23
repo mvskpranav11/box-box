@@ -4,9 +4,10 @@ IDLE -> SELECTING -> CHOOSING -> THINKING <-> ACTING -> ANSWERING -> IDLE
 Chip actions (no LLM): CHOOSING -> ACTING -> ANSWERING.
 Follow-ups / another chip: ANSWERING -> CHOOSING. Any state -> IDLE (Esc / click outside).
 
-Flow (Phase 3): hotkey -> capture -> overlay (SELECTING) -> selection: OCR starts at once in a
-worker, chips appear (CHOOSING) -> chip: tool chain in a worker (ACTING), bubble shows step
-lines and the answer (ANSWERING). Esc cancels everything and drops the session.
+Flow: hotkey -> capture -> overlay (SELECTING) -> selection: OCR starts at once in a worker,
+chips appear (CHOOSING) -> chip: tool chain in a worker (ACTING), bubble shows step lines and
+the answer (ANSWERING). Ask / follow-up question: the agent runs in a worker and reports its
+phase (THINKING <-> ACTING -> ANSWERING). Esc cancels everything and drops the session.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from agent import Agent, AgentResult
 from chips import ACTIONS, Chip, ChipOutcome
 from tools.base import Session
 from workers import TaskIO, TaskWorker
@@ -170,7 +172,7 @@ class Controller(QObject):
         session = services.make_session(self._capture, selection.rect)
         self._session = session
         self._start_task("ocr", session, lambda io: session.ocr_lines())
-        chips = self._overlay.show_chips(ask_enabled=False)
+        chips = self._overlay.show_chips(ask_enabled=True)
         chips.chosen.connect(self.on_chip)
 
     # ----- chips -----
@@ -178,7 +180,12 @@ class Controller(QObject):
     def on_chip(self, chip: Chip) -> None:
         """Run a chip action in a worker and show its progress in the bubble."""
         session, overlay = self._session, self._overlay
-        if session is None or overlay is None or chip not in ACTIONS:
+        if session is None or overlay is None:
+            return
+        if chip is Chip.ASK:
+            self._open_ask()
+            return
+        if chip not in ACTIONS:
             return
         if self._state not in (State.CHOOSING, State.ANSWERING):
             return
@@ -187,10 +194,7 @@ class Controller(QObject):
         self.transition(State.ACTING)
         log.info("Chip %s", chip.value)
         overlay.chip_panel.set_busy(True)
-        bubble = overlay.show_bubble()
-        if self._wired_bubble is not bubble:
-            bubble.offer_clicked.connect(self._on_offer)
-            self._wired_bubble = bubble
+        bubble = self._bubble()
         bubble.clear_answer()
         bubble.set_step("")
         action = ACTIONS[chip]
@@ -200,6 +204,66 @@ class Controller(QObject):
         worker.succeeded.connect(lambda outcome: self._if_current(session, self._on_outcome, outcome))
         worker.failed.connect(lambda msg: self._if_current(session, self._on_outcome,
                                                            ChipOutcome(f"Something went wrong: {msg}")))
+
+    def _bubble(self) -> Any:
+        """The bubble, created and wired once per session."""
+        bubble = self._overlay.show_bubble()
+        if self._wired_bubble is not bubble:
+            bubble.offer_clicked.connect(self._on_offer)
+            bubble.question_submitted.connect(self.ask)
+            self._wired_bubble = bubble
+        return bubble
+
+    # ----- Ask / agent -----
+
+    def _open_ask(self) -> None:
+        """Ask chip: open the bubble with the question box focused."""
+        if self._state not in (State.CHOOSING, State.ANSWERING):
+            return
+        bubble = self._bubble()
+        if not bubble.text:
+            bubble.set_step("Ask anything about this area")
+        bubble.show_input()
+
+    def ask(self, question: str) -> None:
+        """Run the agent on a typed question (first question or follow-up)."""
+        session, overlay = self._session, self._overlay
+        question = question.strip()
+        if session is None or overlay is None or not question:
+            return
+        if self._state not in (State.CHOOSING, State.ANSWERING):
+            return
+        if self._state is State.ANSWERING:
+            self.transition(State.CHOOSING)
+        log.info("Ask: %s", question[:80])
+        bubble = self._bubble()
+        bubble.clear_answer()
+        bubble.show_input("Ask a follow-up…", focus=False)
+        bubble.set_input_enabled(False)
+        overlay.chip_panel.set_busy(True)
+        provider = session.engines.llm
+        worker = self._start_task("agent", session, lambda io: Agent(provider, session).run(question, io))
+        worker.phase.connect(lambda name: self._if_current(session, self._apply_phase, name))
+        worker.step.connect(lambda text: self._if_current(session, bubble.set_step, text))
+        worker.token.connect(lambda text: self._if_current(session, bubble.append_text, text))
+        worker.cleared.connect(lambda: self._if_current(session, bubble.set_text, ""))
+        worker.succeeded.connect(lambda result: self._if_current(session, self._on_agent_done, result))
+        worker.failed.connect(lambda msg: self._if_current(session, self._on_agent_done,
+                                                           AgentResult(f"Something went wrong: {msg}")))
+
+    def _apply_phase(self, name: str) -> None:
+        """Follow the agent's phase where the state machine allows it."""
+        dst = State[name]
+        if dst is not self._state and can_transition(self._state, dst) and dst is not State.IDLE:
+            self.transition(dst)
+
+    def _on_agent_done(self, result: AgentResult) -> None:
+        self._apply_phase("ANSWERING")
+        bubble = self._overlay.bubble
+        bubble.set_text(result.text)
+        bubble.set_payload(result.text)
+        bubble.set_input_enabled(True)
+        self._overlay.chip_panel.set_busy(False)
 
     def _on_token(self, text: str) -> None:
         if self._state is State.ACTING:
@@ -219,6 +283,7 @@ class Controller(QObject):
             self._offer_data = outcome.data
             bubble.show_offer(key, label)
         self._overlay.chip_panel.set_busy(False)
+        bubble.set_input_enabled(True)
 
     def _on_offer(self, key: str) -> None:
         if key == "describe":

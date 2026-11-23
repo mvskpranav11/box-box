@@ -35,3 +35,50 @@ class FakeVision:
         for t in self.tokens:
             on_token(t)
         return "".join(self.tokens)
+
+
+class ScriptedProvider:
+    """Mock ChatProvider: each chat_stream call plays the next scripted turn.
+
+    A turn is a list of ChatChunk, or a str (streamed word by word), or a ToolCall (single chunk).
+    Records the messages and tool names it was given.
+    """
+
+    def __init__(self, turns, delay=0.0):
+        self.turns, self.delay, self.calls = list(turns), delay, []
+
+    def chat_stream(self, messages, tools, should_stop):
+        import time
+
+        from llm import ChatChunk, ToolCall
+        from tools.base import Cancelled
+
+        self.calls.append({"messages": [dict(m) for m in messages],
+                           "tools": [t["function"]["name"] for t in tools] if tools else None})
+        turn = self.turns.pop(0) if self.turns else "Done."
+        if isinstance(turn, str):
+            chunks = [ChatChunk(w + " ") for w in turn.split(" ")]
+        elif isinstance(turn, ToolCall):
+            chunks = [ChatChunk("", [turn])]
+        else:
+            chunks = turn
+        for chunk in chunks:
+            if self.delay:
+                time.sleep(self.delay)
+            if should_stop():
+                raise Cancelled()
+            yield chunk
+
+
+class RecordingIO:
+    """Stand-in for workers.TaskIO."""
+
+    def __init__(self):
+        self.steps, self.tokens, self.phases, self.clears = [], [], [], 0
+
+    def step(self, t): self.steps.append(t)
+    def token(self, t): self.tokens.append(t)
+    def phase(self, p): self.phases.append(p)
+    def clear(self): self.clears += 1
+    def progress(self, p): pass
+    should_stop = staticmethod(lambda: False)

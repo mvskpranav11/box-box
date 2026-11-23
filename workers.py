@@ -33,6 +33,14 @@ class TaskIO:
     def progress(self, percent: int) -> None:
         self._worker.progress.emit(percent)
 
+    def phase(self, name: str) -> None:
+        """Agent phase for the state machine: THINKING / ACTING / ANSWERING."""
+        self._worker.phase.emit(name)
+
+    def clear(self) -> None:
+        """Drop text streamed so far (the model switched to a tool call)."""
+        self._worker.cleared.emit()
+
 
 class TaskWorker(QThread):
     """Runs `fn(io)` off the UI thread. Emits succeeded(result) or failed(message);
@@ -41,6 +49,8 @@ class TaskWorker(QThread):
     step = Signal(str)
     token = Signal(str)
     progress = Signal(int)
+    phase = Signal(str)
+    cleared = Signal()
     succeeded = Signal(object)
     failed = Signal(str)
 

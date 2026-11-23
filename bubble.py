@@ -1,6 +1,7 @@
-"""Answer bubble: a live step line ("Reading text…"), the streamed answer, a Copy button and
-an optional offer button (e.g. "Describe" when no text was found, "Download" for a missing
-language pack, with a progress bar). `place_bubble` is pure placement math (unit-tested).
+"""Answer bubble: a live step line ("Reading text…"), the streamed answer, a Copy button, an
+optional offer button (e.g. "Describe" when no text was found, "Download" for a missing language
+pack, with a progress bar) and a question box (Ask / follow-ups; Enter sends) with a mic button
+(enabled in Phase 5). `place_bubble` is pure placement math (unit-tested).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QProgressBar,
     QPushButton,
     QTextEdit,
@@ -32,6 +34,10 @@ QTextEdit { color: white; background: transparent; border: none; font-size: 14px
 QPushButton { color: white; background: rgba(255, 255, 255, 30); border: none;
               padding: 5px 12px; border-radius: 6px; font-size: 12px; }
 QPushButton:hover { background: rgba(231, 76, 60, 200); }
+QLineEdit { color: white; background: rgba(255, 255, 255, 22); border: 1px solid rgba(255, 255, 255, 40);
+            border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+QLineEdit:disabled { color: rgba(255, 255, 255, 90); }
+QPushButton#mic:disabled { color: rgba(255, 255, 255, 70); }
 QProgressBar { background: rgba(255, 255, 255, 30); border: none; border-radius: 4px;
                height: 8px; color: transparent; }
 QProgressBar::chunk { background: rgb(231, 76, 60); border-radius: 4px; }
@@ -84,6 +90,7 @@ class Bubble(QFrame):
 
     offer_clicked = Signal(str)  # offer key, e.g. "describe" or "download"
     copied = Signal(str)
+    question_submitted = Signal(str)
     resized = Signal()
 
     def __init__(self, parent: QWidget) -> None:
@@ -115,6 +122,22 @@ class Bubble(QFrame):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
+        self.input = QLineEdit()
+        self.input.setPlaceholderText("Ask about this area…")
+        self.input.returnPressed.connect(self._submit)
+        self.mic = QPushButton("🎤")
+        self.mic.setObjectName("mic")
+        self.mic.setEnabled(False)
+        self.mic.setToolTip("Voice input arrives in a later phase")
+        self.mic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._ask_row = QWidget()
+        ask = QHBoxLayout(self._ask_row)
+        ask.setContentsMargins(0, 2, 0, 0)
+        ask.setSpacing(6)
+        ask.addWidget(self.input, 1)
+        ask.addWidget(self.mic)
+        self._ask_row.hide()
+
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.offer)
@@ -127,6 +150,7 @@ class Bubble(QFrame):
         layout.addWidget(self.step)
         layout.addWidget(self.answer)
         layout.addLayout(row)
+        layout.addWidget(self._ask_row)
         self._fit()
 
     # ----- content -----
@@ -194,7 +218,26 @@ class Bubble(QFrame):
             self.progress.show()
         self._fit()
 
+    def show_input(self, placeholder: str = "Ask about this area…", focus: bool = True) -> None:
+        """Show the question box (Ask chip / follow-ups)."""
+        self.input.setPlaceholderText(placeholder)
+        self._ask_row.show()
+        self._fit()
+        if focus:
+            self.input.setFocus()
+
+    def set_input_enabled(self, enabled: bool) -> None:
+        self.input.setEnabled(enabled)
+        if enabled and self._ask_row.isVisible():
+            self.input.setFocus()
+
     # ----- internals -----
+
+    def _submit(self) -> None:
+        text = self.input.text().strip()
+        if text:
+            self.input.clear()
+            self.question_submitted.emit(text)
 
     def _copy(self) -> None:
         if self._payload:

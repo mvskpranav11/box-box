@@ -18,7 +18,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ollama pull qwen2.5:3b && ollama pull moondream
 .venv/bin/python main.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
-.venv/bin/python scripts/run_samples.py   # real OCR/Argos/moondream on samples/
+.venv/bin/python scripts/run_samples.py      # real OCR/Argos/moondream on samples/
+.venv/bin/python scripts/run_agent_eval.py   # real qwen agent on samples/
 ```
 - `BOX_BOX_HOME=<dir>` overrides `~/.box_box` (settings + logs) for dev/tests.
 - `OLLAMA_HOST=http://127.0.0.1:1` simulates "Ollama down" (the ollama client honours it).
@@ -46,6 +47,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   answer, Copy, offer button + progress, placement); `workers.py` (`TaskWorker` QThread);
   `setup_check.py` also checks/downloads Argos packs; `samples/` + `scripts/make_samples.py`,
   `scripts/run_samples.py` (real engines on 5 samples).
+- Phase 4: `llm.py` (`ChatProvider` protocol, `OllamaProvider` streaming + tool calls,
+  `unload_other_models`); `prompts.py` (system prompt, OCR ≤4000 chars, correction/final msgs);
+  `agent.py` (loop + guards); bubble question box (Enter sends, mic disabled until Phase 5);
+  controller `ask()` + `_apply_phase`; `scripts/run_agent_eval.py` (real qwen on samples).
 
 ## Decisions
 - Settings: voice_reply, default_mode, hotkey, target_language ("English"),
@@ -101,6 +106,18 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Clipboard writes go through `ClipboardBridge` (signal → main thread). Bubble Copy copies payload.
 - Workers report through Qt signals; results are applied only if their Session is still current.
 - `./debug` saving is opt-in: `BOX_BOX_DEBUG=1`.
+- Agent (qwen2.5:3b, temp 0.2, keep_alive 5m): one tool per step (extra parallel calls dropped),
+  max 4 steps then a no-tools final call; invalid call (bad JSON / schema / unknown tool / tool
+  call written as text) → one correction retry, then no tools. Phases THINKING/ACTING/ANSWERING
+  come from the worker; controller applies only allowed transitions.
+- read_text is NOT offered to the model when OCR text is in the prompt (user chose option A);
+  so "translate this and copy it" = translate → copy.
+- Code guards (3B model ignored prompt rules in testing): copy only if the message asks to copy;
+  translate only if it asks to translate / names a language; target_language dropped unless a
+  language is named; partial/omitted translate text → whole OCR text; copy of the untranslated
+  OCR text after a translation in the same question → copies the translation.
+- One Ollama model in memory: qwen and moondream unload the other (keep_alive=0) before running.
+- Session.history keeps user/assistant turns for follow-ups (same capture + OCR).
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -109,5 +126,5 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 ## Status
 - Phase 1 (offline skeleton): approved 2026-11-23.
 - Phase 2 (capture + overlay): approved.
-- Phase 3 (tools + chips, no LLM): built, awaiting user approval. `scripts/run_samples.py` passes
-  all checks on the 5 samples.
+- Phase 3 (tools + chips, no LLM): approved.
+- Phase 4 (local agent): built, awaiting user approval. `scripts/run_agent_eval.py` passes 7/7.

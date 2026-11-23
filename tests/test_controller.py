@@ -68,7 +68,8 @@ from chips import Chip  # noqa: E402
 from config import Settings  # noqa: E402
 from controller import Services  # noqa: E402
 from overlay import Mode, Overlay, Selection  # noqa: E402
-from tests.fakes import FakeOcr, FakeTranslator, FakeVision  # noqa: E402
+from llm import ToolCall  # noqa: E402
+from tests.fakes import FakeOcr, FakeTranslator, FakeVision, ScriptedProvider  # noqa: E402
 from tools.base import Engines, OcrBox, Session  # noqa: E402
 
 
@@ -93,11 +94,11 @@ class Rig:
     """Controller + real Overlay + fake engines, with hooks recorded."""
 
     def __init__(self, qtbot, permission=True, capture_error=None, ocr=None, translator=None,
-                 vision=None, download_error=None):
+                 vision=None, download_error=None, llm=None):
         self.qtbot, self.saved, self.copied, self.downloads, self.overlays = qtbot, [], [], [], []
         self.translator = translator or FakeTranslator()
         self.engines = Engines(ocr or FakeOcr([OcrBox("Hola amigo, ¿cómo estás hoy?", 100, 60, 300, 90)]),
-                               self.translator, vision or FakeVision())
+                               self.translator, vision or FakeVision(), llm or ScriptedProvider([]))
 
         def take():
             if capture_error:
@@ -281,3 +282,80 @@ def test_capture_error_reported(qtbot):
     with qtbot.waitSignal(r.c.problem) as blocker:
         r.c.on_hotkey()
     assert "boom" in blocker.args[1] and r.c.state is State.IDLE
+
+
+# ---------- Ask / agent ----------
+
+def _ask(r, qtbot, question):
+    r.overlay.bubble.input.setText(question)
+    QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
+    qtbot.waitUntil(lambda: r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled(), timeout=5000)
+    r.c.wait_for_workers()
+    qtbot.wait(20)
+
+
+def test_ask_chip_opens_focused_input(qtbot):
+    r = Rig(qtbot)
+    r.select_box()
+    assert r.overlay.chip_panel.buttons[Chip.ASK].isEnabled()
+    r.overlay.chip_panel.buttons[Chip.ASK].click()
+    b = r.overlay.bubble
+    assert b.input.isVisibleTo(b) and b.step.text() == "Ask anything about this area"
+    assert r.c.state is State.CHOOSING
+
+
+def test_ask_runs_agent_with_tools_and_states(qtbot, caplog):
+    caplog.set_level(logging.INFO)
+    llm = ScriptedProvider([ToolCall("translate", {}),
+                            ToolCall("copy_to_clipboard", {"text": "[es->en] Hola amigo, ¿cómo estás hoy?"}),
+                            "Done, it's on your clipboard."])
+    r = Rig(qtbot, llm=llm)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    _ask(r, qtbot, "translate this and copy it")
+    b = r.overlay.bubble
+    assert r.copied == ["[es->en] Hola amigo, ¿cómo estás hoy?"]
+    assert b.text == "Done, it's on your clipboard." and b.payload == b.text and b.step.text() == "Copied"
+    for t in ("CHOOSING -> THINKING", "THINKING -> ACTING", "ACTING -> THINKING", "THINKING -> ANSWERING"):
+        assert t in caplog.text
+
+
+def test_follow_up_keeps_history(qtbot, caplog):
+    caplog.set_level(logging.INFO)
+    llm = ScriptedProvider(["It greets a friend.", "Hola means hello."])
+    r = Rig(qtbot, llm=llm)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    _ask(r, qtbot, "what does this say?")
+    _ask(r, qtbot, "what does hola mean?")
+    assert r.overlay.bubble.text == "Hola means hello."
+    assert [m["role"] for m in llm.calls[1]["messages"]] == ["system", "user", "assistant", "user"]
+    assert "ANSWERING -> CHOOSING" in caplog.text
+
+
+def test_esc_during_agent_stops_it(qtbot):
+    llm = ScriptedProvider([" ".join(["word"] * 400)], delay=0.01)
+    r = Rig(qtbot, llm=llm)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    r.overlay.bubble.input.setText("what does this say?")
+    QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
+    qtbot.waitUntil(lambda: r.c.state is State.ANSWERING, timeout=3000)
+    start = time.perf_counter()
+    QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Escape)  # Esc from the question box
+    assert r.c.state is State.IDLE
+    r.c.wait_for_workers()
+    assert time.perf_counter() - start < 0.5
+
+
+def test_agent_error_shown(qtbot):
+    class Broken(ScriptedProvider):
+        def chat_stream(self, messages, tools, should_stop):
+            raise RuntimeError("Ollama is not running. Open the Ollama app and try again.")
+            yield
+
+    r = Rig(qtbot, llm=Broken([]))
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    _ask(r, qtbot, "what does this say?")
+    assert "Ollama is not running" in r.overlay.bubble.text

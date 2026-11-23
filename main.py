@@ -16,6 +16,7 @@ import capture
 from capture import Capture, Rect
 from config import Settings, default_hotkey, load_settings, save_settings, settings_path
 from controller import Controller, Services
+from llm import OllamaProvider
 from tools.base import Engines, Session
 from tools.describe_image import OllamaVision
 from tools.read_text import OcrEngine
@@ -127,7 +128,8 @@ class BoxBoxApp(QObject):
         hotkey = resolve_hotkey(settings)
         self._clipboard = ClipboardBridge(self)
         self._translator = ArgosTranslator()
-        self.engines = Engines(OcrEngine(), self._translator, OllamaVision())
+        self.engines = Engines(OcrEngine(), self._translator, OllamaVision(),
+                               OllamaProvider(settings.agent_model))
         services = Services(
             has_permission=capture.has_screen_capture_permission,
             take_capture=capture_screen_under_cursor,

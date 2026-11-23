@@ -54,10 +54,14 @@ class OllamaVision:
                  should_stop: Callable[[], bool]) -> str:
         import ollama
 
+        from llm import unload_other_models
+
         start, first = time.perf_counter(), None
         parts: list[str] = []
         try:
-            stream = self._client().generate(model=self._model, prompt=prompt, images=[png],
+            client = self._client()
+            unload_other_models(client, self._model)  # one model in memory at a time
+            stream = client.generate(model=self._model, prompt=prompt, images=[png],
                                              stream=True, keep_alive=VISION_KEEP_ALIVE,
                                              options={"num_predict": MAX_TOKENS})
             for chunk in stream:

@@ -28,7 +28,8 @@ def test_tool_definitions_are_well_formed(tool):
 def test_validate_args():
     schema = tools.TRANSLATE.input_schema
     assert validate_args(schema, {"text": "hola"}) == []
-    assert validate_args(schema, {}) == ["missing required field 'text'"]
+    assert validate_args(schema, {}) == []  # text optional: defaults to the OCR text
+    assert validate_args(tools.COPY_TO_CLIPBOARD.input_schema, {}) == ["missing required field 'text'"]
     assert validate_args(schema, {"text": 3}) == ["field 'text' must be string"]
     assert validate_args(schema, {"text": "x", "colour": "red"}) == ["unknown field 'colour'"]
     assert validate_args(schema, "nope") == ["arguments must be a JSON object"]

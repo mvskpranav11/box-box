@@ -73,6 +73,7 @@ class Engines:
     ocr: OcrEngineLike
     translator: TranslatorLike
     vision: VisionLike
+    llm: Any = None  # llm.ChatProvider (Phase 4)
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ class Session:
         self._stop = threading.Event()
         self._ocr_lock = threading.Lock()
         self._ocr_lines: list[str] | None = None
+        self.history: list[dict[str, Any]] = []  # agent conversation (user/assistant turns)
 
     def cancel(self) -> None:
         self._stop.set()
@@ -118,6 +120,10 @@ class Session:
 
                 self._ocr_lines = ocr_capture(self.capture, self.rect, self.engines.ocr)
             return self._ocr_lines
+
+    def ocr_text(self) -> str:
+        """OCR lines joined with newlines ('' when no text)."""
+        return "\n".join(self.ocr_lines())
 
     @property
     def ocr_ready(self) -> bool:

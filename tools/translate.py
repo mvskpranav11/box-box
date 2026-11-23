@@ -166,19 +166,20 @@ class ArgosTranslator:
 class TranslateTool(Tool):
     name = "translate"
     description = ("Translate text into another language (offline). Detects the source language. "
-                   "target_language defaults to the user's setting.")
+                   "Omit text to translate all of the captured text; target_language defaults to "
+                   "the user's setting.")
     input_schema = {
         "type": "object",
         "properties": {
-            "text": {"type": "string", "description": "The text to translate."},
+            "text": {"type": "string", "description": "Text to translate (default: all captured text)."},
             "target_language": {"type": "string",
                                 "description": "Language name or code, e.g. 'English' or 'fr'."},
         },
-        "required": ["text"],
+        "required": [],
     }
 
     def run(self, args: dict[str, Any], session: Session, on_token: TokenSink | None) -> ToolResult:
-        text: str = args["text"].strip()
+        text: str = (args.get("text") or session.ocr_text()).strip()
         if not text:
             return ToolResult(False, "There is no text to translate.")
         wanted = args.get("target_language") or session.settings.target_language
