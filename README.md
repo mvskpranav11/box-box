@@ -68,7 +68,8 @@ py -3 -m venv .venv
 .venv/bin/python main.py
 ```
 
-A **B** icon appears in the menu bar (macOS) or the system tray (Windows). On the first start the
+A **B** icon appears in the menu bar (macOS) or the system tray (Windows). The very first start
+can take ~20 s (Python prepares its files once); later starts take a few seconds. On the first start the
 **Setup** window opens and checks everything. Each ❌ row has a button that fixes it. Nothing
 downloads until you press a button, and each one says how big it is:
 

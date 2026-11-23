@@ -367,6 +367,12 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("BOX BOX")
     app.setQuitOnLastWindowClosed(False)
+    # Ctrl+C must work from the first second: a cold first start can take ~15-20 s, and a
+    # handler installed only after startup lost an early Ctrl+C (found in the fresh-clone test).
+    running: list[BoxBoxApp] = []
+    early_quit: list[bool] = []
+    sigint_timer = install_sigint_handler(  # noqa: F841 - keep alive
+        lambda: running[0].quit() if running else early_quit.append(True))
     hide_dock_icon()
     if capture.enable_native_resolution():
         log.info("macOS: capturing at native Retina resolution")
@@ -381,7 +387,10 @@ def main() -> int:
         save_settings(settings)
 
     box_box = BoxBoxApp(app, settings, first_run)
-    sigint_timer = install_sigint_handler(box_box.quit)  # noqa: F841 - keep alive
+    running.append(box_box)
+    if early_quit:  # Ctrl+C arrived while starting up
+        box_box.quit()
+        return 0
     log.info("Ready. Press %s.", parse_hotkey(settings.hotkey).display())
     return app.exec()
 

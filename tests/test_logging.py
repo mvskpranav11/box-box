@@ -39,3 +39,20 @@ def test_log_memory_debug_only(caplog):
     log_memory(logger, "startup")
     assert "RAM startup:" in caplog.text
     assert rss_mb() > 1
+
+
+def test_sigint_handler_calls_back(qtbot):
+    import os
+    import signal
+
+    from main import install_sigint_handler
+
+    hits = []
+    previous = signal.getsignal(signal.SIGINT)
+    try:
+        timer = install_sigint_handler(lambda: hits.append(1))
+        os.kill(os.getpid(), signal.SIGINT)
+        qtbot.waitUntil(lambda: hits == [1], timeout=2000)
+        timer.stop()
+    finally:
+        signal.signal(signal.SIGINT, previous)
