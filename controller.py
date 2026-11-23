@@ -210,6 +210,7 @@ class Controller(QObject):
         if self._state is State.ACTING:
             self.transition(State.ANSWERING)
         bubble = self._overlay.bubble
+        bubble.set_progress(None)
         bubble.set_text(outcome.text)  # final text (streamed answers are trimmed to a full sentence)
         bubble.set_step(outcome.step)
         bubble.set_payload(outcome.payload)
@@ -246,8 +247,9 @@ class Controller(QObject):
         worker.step.connect(lambda text: self._if_current(session, bubble.set_step, text))
         worker.progress.connect(lambda pct: self._if_current(session, bubble.set_progress, pct))
         worker.succeeded.connect(lambda _msg: self._if_current(session, self._after_download))
-        worker.failed.connect(lambda msg: self._if_current(session, self._on_outcome,
-                                                           ChipOutcome(f"Download failed: {msg}")))
+        retry = ChipOutcome  # failed download: show the error and offer a retry of the same packs
+        worker.failed.connect(lambda msg: self._if_current(session, self._on_outcome, retry(
+            f"Download failed: {msg}", offer=("download", "Retry download"), data={"missing": pairs})))
         bubble.set_progress(0)
 
     def _after_download(self) -> None:

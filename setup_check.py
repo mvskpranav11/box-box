@@ -180,13 +180,36 @@ def download_file(url: str, dest: Path, progress: Callable[[int], None],
             progress(int(done * 100 / total) if total else -1)
 
 
-def prefetch_sentence_splitter(source: str) -> None:
-    """Cache the MiniSBD model for `source` now, so translating never needs the network."""
+def sentence_model_lang(source: str, available: Iterable[str]) -> str:
+    """MiniSBD model name Argos will use for `source` (same mapping/fallback as Argos)."""
     from argostranslate.sbd import MiniSBDSentencizer
-    from minisbd import SBDetect, models
 
     lang = MiniSBDSentencizer.LANGUAGE_CODE_MAPPING.get(source, source)
-    SBDetect(lang if lang in models.list_models() else "en")
+    return lang if lang in set(available) else "en"
+
+
+def ensure_sentence_model(source: str, should_stop: Callable[[], bool] = lambda: False) -> Path:
+    """Make sure Argos' MiniSBD sentence-splitter model for `source` is on disk.
+
+    MiniSBD downloads with urllib's default SSL settings, which fail on python.org builds
+    (no system certificates), so we fetch the file ourselves (certifi + User-Agent).
+    Cheap no-op when the file already exists.
+    """
+    from argostranslate import sbd  # noqa: F401 - sets minisbd's cache dir to Argos' data dir
+    from minisbd import models
+
+    lang = sentence_model_lang(source, models.list_models())
+    filename = models.MODELS[lang]
+    dest = Path(models.cache_dir) / Path(filename).name
+    if dest.is_file():
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    Path(str(dest) + ".lock").unlink(missing_ok=True)  # stale lock from a failed MiniSBD download
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    download_file(models.REPO_URL + filename, tmp, lambda _pct: None, should_stop)
+    tmp.replace(dest)
+    log.info("Downloaded sentence model %s", dest.name)
+    return dest
 
 
 def download_language_pack(source: str, target: str, progress: Callable[[int], None],
@@ -209,7 +232,7 @@ def download_language_pack(source: str, target: str, progress: Callable[[int], N
         download_file(entry["links"][0], path, progress, should_stop)
         progress(-1)
         argos_package.install_from_path(path)
-    prefetch_sentence_splitter(source)
+    ensure_sentence_model(source, should_stop)
     log.info("Installed language pack %s -> %s (v%s)", source, target, entry.get("package_version"))
     return f"Installed {source} → {target}"
 

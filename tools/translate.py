@@ -140,6 +140,13 @@ class ArgosTranslator:
     def translate(self, text: str, source: str, target: str) -> str:
         with self._lock:
             start = time.perf_counter()
+            from setup_check import ensure_sentence_model
+
+            try:
+                ensure_sentence_model(source)  # no-op when present; repairs a failed install
+            except Exception as exc:  # noqa: BLE001
+                raise RuntimeError("The sentence model for this language is missing and could not be "
+                                   f"downloaded ({exc}). Connect to the internet once and try again.") from exc
             import argostranslate.translate as at
 
             languages = {lang.code: lang for lang in at.get_installed_languages()}

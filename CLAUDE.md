@@ -86,7 +86,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Translation: Argos 1.11 (+torch/spaCy/Stanza deps, user accepted). `ARGOS_CHUNK_TYPE=MINISBD`
   is forced because Stanza fetches resources.json from GitHub on every load (breaks offline).
   Pack download is our own (urllib + certifi + User-Agent "box-box/…": python.org Python lacks
-  certs; the pack server 403s Python's default UA), then `install_from_path` + MiniSBD prefetch.
+  certs; the pack server 403s Python's default UA), then `install_from_path`. The MiniSBD sentence
+  model is also fetched by us (`setup_check.ensure_sentence_model`): MiniSBD's own urlretrieve has
+  no certs. `ArgosTranslator.translate` calls it first (no-op if present; repairs half installs).
+  Failed downloads hide the progress bar and offer "Retry download".
   Installed pairs read from package metadata.json (no heavy import). Route: direct, else via en.
   langdetect seeded (0); codes mapped (zh-cn→zh, zh-tw→zt, no→nb).
 - moondream: prompt must stay plain ("Describe this image." / the raw question) — longer

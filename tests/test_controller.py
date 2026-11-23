@@ -215,6 +215,9 @@ def test_download_failure_reported(qtbot):
     r.chip(Chip.TRANSLATE)
     r.overlay.bubble.offer.click()
     qtbot.waitUntil(lambda: "Download failed: offline" in r.overlay.bubble.text, timeout=5000)
+    r.c.wait_for_workers()
+    b = r.overlay.bubble
+    assert not b.progress.isVisibleTo(b) and b.offer.text() == "Retry download" and b.offer.isVisibleTo(b)
 
 
 def test_tool_error_shown_not_crash(qtbot):

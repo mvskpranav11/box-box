@@ -131,3 +131,32 @@ def test_worker_adds_language_problem(qtbot):
         worker.start()
     worker.wait()
     assert [p.title for p in blocker.args[0].problems] == ["No translation language packs installed"]
+
+
+def test_ensure_sentence_model_uses_our_downloader(tmp_path, monkeypatch):
+    import argostranslate.sbd  # noqa: F401 - import first: it sets models.cache_dir on import
+    import setup_check
+    from minisbd import models
+
+    monkeypatch.setattr(models, "cache_dir", str(tmp_path))
+    (tmp_path / "de.onnx.lock").write_text("")  # stale lock from a failed MiniSBD attempt
+    urls = []
+
+    def fake_download(url, dest, progress, should_stop):
+        urls.append(url)
+        dest.write_bytes(b"onnx")
+
+    monkeypatch.setattr(setup_check, "download_file", fake_download)
+    path = setup_check.ensure_sentence_model("de")
+    assert path == tmp_path / "de.onnx" and path.read_bytes() == b"onnx"
+    assert urls == [models.REPO_URL + models.MODELS["de"]] and not (tmp_path / "de.onnx.lock").exists()
+    setup_check.ensure_sentence_model("de")  # already there: no second download
+    assert len(urls) == 1
+
+
+def test_sentence_model_lang_fallback():
+    from setup_check import sentence_model_lang
+
+    assert sentence_model_lang("de", ["de", "en"]) == "de"
+    assert sentence_model_lang("zt", ["zh-hant", "en"]) == "zh-hant"
+    assert sentence_model_lang("xx", ["en"]) == "en"
