@@ -25,13 +25,17 @@ class FakeTranslator:
 
 
 class FakeVision:
-    def __init__(self, tokens=("A red ", "circle."), error=None):
-        self.tokens, self.error, self.prompts = tokens, error, []
+    """Streams `tokens`; `answers` maps a prompt to a different reply (e.g. '' = silent)."""
+
+    def __init__(self, tokens=("A red ", "circle."), error=None, answers=None):
+        self.tokens, self.error, self.prompts, self.answers = tokens, error, [], answers or {}
 
     def describe(self, png, prompt, on_token, should_stop):
         self.prompts.append(prompt)
         if self.error:
             raise self.error
+        if prompt in self.answers:
+            return self.answers[prompt]
         for t in self.tokens:
             on_token(t)
         return "".join(self.tokens)

@@ -98,7 +98,9 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   Installed pairs read from package metadata.json (no heavy import). Route: direct, else via en.
   langdetect seeded (0); codes mapped (zh-cn→zh, zh-tw→zt, no→nb).
 - moondream: prompt must stay plain ("Describe this image." / the raw question) — longer
-  instructions garbled the output. num_predict 160, trimmed to the last full sentence,
+  instructions garbled the output. It returns an EMPTY answer to most specific questions
+  ("What model of car…", "What color is…"), so describe_image retries with "Describe this image."
+  when the reply has < 4 words and tells the agent it is a general description. num_predict 160, trimmed to the last full sentence,
   keep_alive 30s. Errors map to "Ollama is not running" / "ollama pull moondream".
 - UI: the frozen overlay stays up as the backdrop after selection (user chose); chips and bubble are
   its child widgets; Esc or a click on the backdrop cancels. Chips below the box (flip above);

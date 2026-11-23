@@ -148,10 +148,10 @@ def test_installed_pairs_on_disk(tmp_path):
 # ---------- describe ----------
 
 def test_describe_streams_and_uses_prompt(make_session):
-    vision = FakeVision(tokens=("A ", "cat."))
+    vision = FakeVision(tokens=("A grey ", "cat on a sofa."))
     tokens = []
     r = run_tool(tools.DESCRIBE_IMAGE, {"question": "What animal?"}, make_session(vision=vision), tokens.append)
-    assert r.ok and r.text == "A cat." and tokens == ["A ", "cat."]
+    assert r.ok and r.text == "A grey cat on a sofa." and tokens == ["A grey ", "cat on a sofa."]
     assert vision.prompts == ["What animal?"]
 
 
@@ -163,3 +163,17 @@ def test_trim_to_sentence():
     assert trim_to_sentence("A house. It has a red") == "A house."
     assert trim_to_sentence("A house.") == "A house."
     assert trim_to_sentence("no sentence end") == "no sentence end"
+
+
+def test_describe_falls_back_when_moondream_is_silent(make_session):
+    vision = FakeVision(tokens=("A red sports car on a road.",), answers={"Which car model is this?": ""})
+    r = run_tool(tools.DESCRIBE_IMAGE, {"question": "Which car model is this?"}, make_session(vision=vision))
+    assert vision.prompts == ["Which car model is this?", DEFAULT_PROMPT]
+    assert r.ok and r.data["fallback"] and "A red sports car on a road." in r.text
+    assert "could not answer the question directly" in r.text
+
+
+def test_describe_no_fallback_when_answered(make_session):
+    vision = FakeVision(tokens=("It is a red house with a roof.",))
+    r = run_tool(tools.DESCRIBE_IMAGE, {"question": "What is in this image?"}, make_session(vision=vision))
+    assert vision.prompts == ["What is in this image?"] and not r.data.get("fallback")

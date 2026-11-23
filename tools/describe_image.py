@@ -19,6 +19,9 @@ VISION_TIMEOUT_S = 180.0
 # sentences") produced garbled openings in testing; the plain prompt is reliable.
 DEFAULT_PROMPT = "Describe this image."
 MAX_TOKENS = 160
+# moondream (via Ollama) returns an empty answer for most specific questions ("What model of car
+# is this?", "What color is the house?"); a reply shorter than this falls back to DEFAULT_PROMPT.
+MIN_ANSWER_WORDS = 4
 
 
 def build_prompt(question: str | None) -> str:
@@ -96,9 +99,21 @@ class DescribeImageTool(Tool):
 
     def run(self, args: dict[str, Any], session: Session, on_token: TokenSink | None) -> ToolResult:
         png = to_png_bytes(vision_image(session.capture, session.rect))
-        text = session.engines.vision.describe(png, build_prompt(args.get("question")),
-                                               on_token or (lambda _t: None), session.should_stop)
+        sink = on_token or (lambda _t: None)
+        vision = session.engines.vision
+        prompt = build_prompt(args.get("question"))
+        text = vision.describe(png, prompt, sink, session.should_stop)
         session.check()
+        fallback = False
+        if len(text.split()) < MIN_ANSWER_WORDS and prompt != DEFAULT_PROMPT:
+            log.info("moondream gave %r to a focused question; asking for a plain description", text)
+            text = vision.describe(png, DEFAULT_PROMPT, sink, session.should_stop)
+            session.check()
+            fallback = True
         if not text:
             return ToolResult(False, "The image model returned no description.")
+        if fallback:
+            # Tell the agent this is a general description, not a direct answer to the question.
+            return ToolResult(True, f"The image model could not answer the question directly. "
+                                    f"Its description of the image: {text}", {"fallback": True})
         return ToolResult(True, text)

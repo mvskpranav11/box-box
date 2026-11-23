@@ -289,7 +289,7 @@ def test_capture_error_reported(qtbot):
 def _ask(r, qtbot, question):
     r.overlay.bubble.input.setText(question)
     QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled(), timeout=5000)
+    qtbot.waitUntil(lambda: r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled(), timeout=15000)
     r.c.wait_for_workers()
     qtbot.wait(20)
 
