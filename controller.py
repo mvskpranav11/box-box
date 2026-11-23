@@ -26,6 +26,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from agent import Agent, AgentResult
 from chips import ACTIONS, Chip, ChipOutcome
 from tools.base import Session
+from tts import SentenceSplitter, copy_phrase, split_sentences
 from voice_input import MAX_RECORD_S, NO_MIC, Heard
 from workers import TaskIO, TaskWorker
 
@@ -79,6 +80,7 @@ class Services:
     mic_available: Callable[[], bool] = field(default=lambda: False)
     speech_model_present: Callable[[], bool] = field(default=lambda: True)
     download_speech_model: Callable[[TaskIO], str] | None = None
+    speaker: Any = None  # tts.Speaker (Phase 6); None = no spoken reply
 
 
 class Controller(QObject):
@@ -87,6 +89,7 @@ class Controller(QObject):
     state_changed = Signal(object, object)  # (old State, new State)
     problem = Signal(str, str)  # (title, message) for a tray notification
     permission_missing = Signal()
+    voice_reply_changed = Signal(bool)  # toggled from the bubble (app saves + syncs the tray)
 
     def __init__(
         self,
@@ -94,6 +97,7 @@ class Controller(QObject):
         parent: QObject | None = None,
         services: Services | None = None,
         mode: Any = None,
+        voice_reply: bool = False,
     ) -> None:
         super().__init__(parent)
         self._state = State.IDLE
@@ -106,6 +110,9 @@ class Controller(QObject):
         self._workers: set[TaskWorker] = set()
         self._offer_data: dict[str, Any] = {}
         self._wired_bubble: Any = None
+        self._voice_reply = voice_reply
+        self._splitter = SentenceSplitter()
+        self._spoke_stream = False
         self._record_timer = QTimer(self)
         self._record_timer.setSingleShot(True)
         self._record_timer.timeout.connect(self.stop_talk)
@@ -140,6 +147,55 @@ class Controller(QObject):
 
     def set_hotkey_label(self, label: str) -> None:
         self._hotkey_label = label
+
+    # ----- spoken reply -----
+
+    @property
+    def voice_reply(self) -> bool:
+        return self._voice_reply
+
+    def set_voice_reply(self, on: bool) -> None:
+        """Turn the spoken reply on/off (off also stops speech now)."""
+        self._voice_reply = on
+        log.info("Voice reply %s", "on" if on else "off")
+        if not on:
+            self._speech_reset()
+        if self._overlay is not None and self._overlay.bubble is not None:
+            self._overlay.bubble.set_voice_reply(on, self._speaker is not None)
+
+    @property
+    def _speaker(self) -> Any:
+        return self._services.speaker if self._services is not None else None
+
+    def _speech_reset(self) -> None:
+        """Stop talking and forget any half sentence (new action, Esc, push-to-talk…)."""
+        if self._speaker is not None:
+            self._speaker.stop()
+        self._splitter = SentenceSplitter()
+        self._spoke_stream = False
+
+    def _speak_token(self, text: str) -> None:
+        """Streamed answer text: speak each sentence as soon as it is complete."""
+        if self._voice_reply and self._speaker is not None:
+            for sentence in self._splitter.feed(text):
+                self._speaker.say(sentence)
+            self._spoke_stream = True
+
+    def _speak_final(self, text: str, copied: bool = False) -> None:
+        """Answer finished: speak the rest (streamed) or the whole answer. Never step lines."""
+        if not self._voice_reply or self._speaker is None:
+            return
+        if copied:
+            sentences = [copy_phrase(text)]  # "Copied the translation, 14 lines" — not the text
+        elif self._spoke_stream:
+            # Skip a trailing half sentence the final (trimmed) answer dropped.
+            sentences = [x for x in self._splitter.flush() if x in text]
+        else:
+            sentences = split_sentences(text)
+        for sentence in sentences:
+            self._speaker.say(sentence)
+        self._splitter = SentenceSplitter()
+        self._spoke_stream = False
 
     # ----- hotkey / selection -----
 
@@ -208,6 +264,7 @@ class Controller(QObject):
         if self._state is State.ANSWERING:
             self.transition(State.CHOOSING)
         self.transition(State.ACTING)
+        self._speech_reset()
         log.info("Chip %s", chip.value)
         overlay.chip_panel.set_busy(True)
         bubble = self._bubble()
@@ -232,8 +289,14 @@ class Controller(QObject):
             services = self._services
             voice_on = services is not None and services.recorder is not None and services.mic_available()
             bubble.set_mic_available(voice_on, NO_MIC)
+            bubble.set_voice_reply(self._voice_reply, self._speaker is not None)
+            bubble.voice_toggled.connect(self._on_bubble_voice_toggled)
             self._wired_bubble = bubble
         return bubble
+
+    def _on_bubble_voice_toggled(self, on: bool) -> None:
+        self.set_voice_reply(on)
+        self.voice_reply_changed.emit(on)
 
     # ----- voice (push-to-talk) -----
 
@@ -243,6 +306,7 @@ class Controller(QObject):
         if (services is None or services.recorder is None or self._session is None
                 or self._state not in (State.CHOOSING, State.ANSWERING) or services.recorder.recording):
             return
+        self._speech_reset()  # the mic must not hear our own voice
         bubble = self._bubble()
         bubble.show_input(focus=False)
         if not services.mic_available():
@@ -336,6 +400,7 @@ class Controller(QObject):
         if self._state is State.ANSWERING:
             self.transition(State.CHOOSING)
         log.info("Ask: %s", question[:80])
+        self._speech_reset()
         bubble = self._bubble()
         bubble.clear_answer()
         bubble.show_input("Ask a follow-up…", focus=False)
@@ -345,11 +410,19 @@ class Controller(QObject):
         worker = self._start_task("agent", session, lambda io: Agent(provider, session).run(question, io))
         worker.phase.connect(lambda name: self._if_current(session, self._apply_phase, name))
         worker.step.connect(lambda text: self._if_current(session, bubble.set_step, text))
-        worker.token.connect(lambda text: self._if_current(session, bubble.append_text, text))
-        worker.cleared.connect(lambda: self._if_current(session, bubble.set_text, ""))
+        worker.token.connect(lambda text: self._if_current(session, self._agent_token, text))
+        worker.cleared.connect(lambda: self._if_current(session, self._agent_cleared))
         worker.succeeded.connect(lambda result: self._if_current(session, self._on_agent_done, result))
         worker.failed.connect(lambda msg: self._if_current(session, self._on_agent_done,
                                                            AgentResult(f"Something went wrong: {msg}")))
+
+    def _agent_token(self, text: str) -> None:
+        self._overlay.bubble.append_text(text)
+        self._speak_token(text)
+
+    def _agent_cleared(self) -> None:
+        self._overlay.bubble.set_text("")
+        self._speech_reset()
 
     def _apply_phase(self, name: str) -> None:
         """Follow the agent's phase where the state machine allows it."""
@@ -365,12 +438,14 @@ class Controller(QObject):
         bubble.set_text(result.text)
         bubble.set_payload(result.text)
         bubble.set_input_enabled(True)
+        self._speak_final(result.text, copied=result.copied)
         self._overlay.chip_panel.set_busy(False)
 
     def _on_token(self, text: str) -> None:
         if self._state is State.ACTING:
             self.transition(State.ANSWERING)
         self._overlay.bubble.append_text(text)
+        self._speak_token(text)
 
     def _on_outcome(self, outcome: ChipOutcome) -> None:
         if self._state is State.ACTING:
@@ -380,6 +455,7 @@ class Controller(QObject):
         bubble.set_text(outcome.text)  # final text (streamed answers are trimmed to a full sentence)
         bubble.set_step(outcome.step)
         bubble.set_payload(outcome.payload)
+        self._speak_final(outcome.text, copied=outcome.step == "Copied")
         if outcome.offer:
             key, label = outcome.offer
             self._offer_data = outcome.data
@@ -455,6 +531,7 @@ class Controller(QObject):
     def cancel(self) -> None:
         """Esc / click outside: stop recording and workers, close the overlay, drop the session, go IDLE."""
         self._record_timer.stop()
+        self._speech_reset()
         recorder = self._services.recorder if self._services is not None else None
         if recorder is not None and recorder.recording:
             recorder.stop()

@@ -33,9 +33,10 @@ def make_tray_icon() -> QIcon:
 
 
 class Tray(QObject):
-    """Tray icon with: hotkey line, setup line, Hotkey…, Check setup, Quit."""
+    """Tray icon with: hotkey line, setup line, Voice reply, Hotkey…, Check setup, Quit."""
 
     setup_check_requested = Signal()
+    voice_reply_toggled = Signal(bool)
     hotkey_changed = Signal(object)  # Hotkey
     quit_requested = Signal()
 
@@ -52,6 +53,10 @@ class Tray(QObject):
         self._setup_status.setEnabled(False)
         self._menu.addAction(self._setup_status)
         self._menu.addSeparator()
+        self._voice = QAction("Voice reply", self._menu)
+        self._voice.setCheckable(True)
+        self._voice.toggled.connect(self.voice_reply_toggled.emit)
+        self._menu.addAction(self._voice)
         self._menu.addAction("Hotkey…", lambda: self.open_hotkey_setting())
         self._menu.addAction("Check setup", self.setup_check_requested.emit)
         self._menu.addSeparator()
@@ -73,6 +78,12 @@ class Tray(QObject):
     def set_hotkey(self, hotkey: Hotkey) -> None:
         self._hotkey = hotkey
         self._refresh_status()
+
+    def set_voice_reply(self, on: bool) -> None:
+        """Reflect the setting without emitting voice_reply_toggled."""
+        self._voice.blockSignals(True)
+        self._voice.setChecked(on)
+        self._voice.blockSignals(False)
 
     def set_setup_status(self, text: str) -> None:
         """Update the disabled 'Ollama: …' line in the menu."""

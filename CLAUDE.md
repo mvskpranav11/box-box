@@ -21,6 +21,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 .venv/bin/python scripts/run_samples.py      # real OCR/Argos/moondream on samples/
 .venv/bin/python scripts/run_agent_eval.py   # real qwen agent on samples/
 .venv/bin/python scripts/run_voice_check.py  # real Whisper on `say` audio (macOS)
+.venv/bin/python scripts/run_tts_check.py    # spoken-reply timing, silent (macOS)
 ```
 - `BOX_BOX_HOME=<dir>` overrides `~/.box_box` (settings + logs) for dev/tests.
 - `OLLAMA_HOST=http://127.0.0.1:1` simulates "Ollama down" (the ollama client honours it).
@@ -57,6 +58,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   bubble (mic press/hold, Space in EMPTY question box) and overlay (Space on backdrop);
   controller `start_talk`/`stop_talk`/`_on_heard`; `setup_check` speech-model check + download;
   `scripts/run_voice_check.py` (macOS `say` → real Whisper).
+- Phase 6: `tts.py` (`SentenceSplitter`, `clean_for_speech`, `copy_phrase`, backends
+  `NSSpeechBackend`/`SayBackend`/`Pyttsx3Backend`, `make_backend`, `Speaker` queue on the main
+  thread with a 40 ms QTimer); bubble 🔈/🔇 toggle; tray "Voice reply"; controller `_speak_*`;
+  `scripts/run_tts_check.py` (silent latency check).
 
 ## Decisions
 - Settings: voice_reply, default_mode, hotkey, target_language ("English"),
@@ -151,6 +156,15 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   mic greyed out, typing only. Whisper model in ~/.box_box/models/whisper-base (~142 MB), loaded
   once at startup if present; downloaded on demand from Hugging Face (certifi downloader).
   PyAV 19 breaks faster-whisper's `decode_audio` (file input) — unused by the app.
+- TTS (user chose revised option A): macOS = `NSSpeechSynthesizer` in-process (pyobjc Cocoa,
+  already installed; ~20 ms/sentence, non-blocking; deprecated by Apple but works on macOS 27),
+  fallback `say` (~1.1 s/sentence). pyttsx3 only on Windows/Linux (`sys_platform != "darwin"`):
+  on macOS it was silent from a worker thread and blocked the UI on the main thread, and pulls
+  ~150 pyobjc packages. Spoken: agent answers (streamed, first sentence as soon as complete),
+  Translate/Describe results; Copy says only "Copied, N lines"; step lines never. A trailing half
+  sentence that the final (trimmed) answer dropped is not spoken. Speech stops on Esc / click
+  outside / new chip or question / push-to-talk / toggle off / quit. `voice_reply` default off,
+  saved from bubble or tray toggle.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -162,5 +176,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 3 (tools + chips, no LLM): approved.
 - Phase 4 (local agent): built; fixed "stuck on Thinking…" (long tool args); vision model now a
   setting (default qwen2.5vl:3b). Approved.
-- Phase 5 (voice input): built, awaiting user approval. `run_voice_check.py` passes.
+- Phase 5 (voice input): approved.
+- Phase 6 (spoken reply): built, awaiting user approval. `run_tts_check.py` passes.
   `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.

@@ -94,7 +94,7 @@ class Rig:
     """Controller + real Overlay + fake engines, with hooks recorded."""
 
     def __init__(self, qtbot, permission=True, capture_error=None, ocr=None, translator=None,
-                 vision=None, download_error=None, llm=None, voice=None):
+                 vision=None, download_error=None, llm=None, voice=None, speaker=None, voice_reply=False):
         self.qtbot, self.saved, self.copied, self.downloads, self.overlays = qtbot, [], [], [], []
         self.translator = translator or FakeTranslator()
         self.engines = Engines(ocr or FakeOcr([OcrBox("Hola amigo, ¿cómo estás hoy?", 100, 60, 300, 90)]),
@@ -122,8 +122,8 @@ class Rig:
             has_permission=lambda: permission, take_capture=take, make_overlay=make_overlay,
             on_selection=lambda c, sel: self.saved.append(sel),
             make_session=lambda cap, rect: Session(cap, rect, Settings(), self.engines, self.copied.append),
-            download_pack=download, after_download=lambda: None, **(voice or {}))
-        self.c = Controller("X", services=services, mode=Mode.BOX)
+            download_pack=download, after_download=lambda: None, speaker=speaker, **(voice or {}))
+        self.c = Controller("X", services=services, mode=Mode.BOX, voice_reply=voice_reply)
         RIGS.append(self)
 
 
@@ -506,3 +506,94 @@ def test_mic_start_error_reported(qtbot):
     r.select_box()
     r.c.start_talk()
     assert "device busy" in r.overlay.bubble.step.text()
+
+
+# ---------- spoken reply ----------
+
+class FakeSpeaker:
+    def __init__(self):
+        self.said, self.stops = [], 0
+
+    def say(self, s):
+        self.said.append(s)
+
+    def stop(self):
+        self.stops += 1
+
+
+def test_agent_answer_spoken_while_streaming(qtbot):
+    sp = FakeSpeaker()
+    llm = ScriptedProvider(["The train leaves at eight. Buy a ticket at the station. Thanks"], delay=0.02)
+    r = Rig(qtbot, llm=llm, speaker=sp, voice_reply=True)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    r.overlay.bubble.input.setText("what does this say?")
+    QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
+    # the first sentence is spoken before the answer has finished streaming
+    qtbot.waitUntil(lambda: sp.said == ["The train leaves at eight."], timeout=5000)
+    assert r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled() is False
+    qtbot.waitUntil(lambda: r.overlay.bubble.input.isEnabled(), timeout=5000)
+    r.c.wait_for_workers()
+    assert sp.said == ["The train leaves at eight.", "Buy a ticket at the station.", "Thanks"]
+    assert not any("…" in s or "Thinking" in s for s in sp.said)  # step lines never spoken
+
+
+def test_translate_chip_spoken_copy_chip_says_only_copied(qtbot):
+    sp = FakeSpeaker()
+    r = Rig(qtbot, speaker=sp, voice_reply=True)
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    assert sp.said == ["[es->en] Hola amigo, ¿cómo estás hoy?"]
+    r.chip(Chip.COPY)
+    assert sp.said[-1] == "Copied, 1 line"
+
+
+def test_voice_reply_off_speaks_nothing(qtbot):
+    sp = FakeSpeaker()
+    r = Rig(qtbot, speaker=sp, voice_reply=False)
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    assert sp.said == []
+
+
+def test_bubble_toggle_turns_voice_on_and_off(qtbot):
+    sp = FakeSpeaker()
+    r = Rig(qtbot, speaker=sp, voice_reply=False)
+    r.select_box()
+    r.chip(Chip.COPY)
+    b = r.overlay.bubble
+    with qtbot.waitSignal(r.c.voice_reply_changed) as blocker:
+        b.voice.click()
+    assert blocker.args == [True] and r.c.voice_reply and b.voice.text() == "🔈"
+    r.chip(Chip.TRANSLATE)
+    assert sp.said
+    stops = sp.stops
+    b.voice.click()
+    assert not r.c.voice_reply and sp.stops > stops  # turning off stops speech now
+
+
+def test_esc_stops_speech(qtbot):
+    sp = FakeSpeaker()
+    r = Rig(qtbot, speaker=sp, voice_reply=True)
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    stops = sp.stops
+    QTest.keyClick(r.overlay, Qt.Key.Key_Escape)
+    assert sp.stops > stops and r.c.state is State.IDLE
+
+
+def test_push_to_talk_stops_speech(qtbot):
+    sp = FakeSpeaker()
+    r = Rig(qtbot, speaker=sp, voice_reply=True, voice=voice())
+    r.select_box()
+    r.chip(Chip.TRANSLATE)
+    stops = sp.stops
+    r.c.start_talk()
+    assert sp.stops > stops
+
+
+def test_no_speaker_hides_toggle(qtbot):
+    r = Rig(qtbot)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    assert not r.overlay.bubble.voice.isVisibleTo(r.overlay.bubble)

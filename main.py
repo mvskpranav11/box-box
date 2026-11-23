@@ -37,6 +37,7 @@ from setup_check import (
     required_models,
 )
 from tray import Tray
+from tts import Speaker
 
 log = logging.getLogger("box_box")
 OLLAMA_WAIT_MS = (OLLAMA_TIMEOUT_S + 1) * 1000
@@ -131,6 +132,7 @@ class BoxBoxApp(QObject):
         hotkey = resolve_hotkey(settings)
         self._clipboard = ClipboardBridge(self)
         self._transcriber = Transcriber()
+        self._speaker = Speaker(parent=self)
         self._translator = ArgosTranslator()
         self.engines = Engines(OcrEngine(), self._translator, OllamaVision(settings.vision_model),
                                OllamaProvider(settings.agent_model))
@@ -147,14 +149,19 @@ class BoxBoxApp(QObject):
             mic_available=has_microphone,
             speech_model_present=whisper_model_present,
             download_speech_model=self._download_speech_model,
+            speaker=self._speaker,
         )
-        self.controller = Controller(hotkey.display(), self, services, Mode(settings.default_mode))
+        self.controller = Controller(hotkey.display(), self, services, Mode(settings.default_mode),
+                                     voice_reply=settings.voice_reply)
+        self.controller.voice_reply_changed.connect(self._save_voice_reply)
         self.controller.problem.connect(lambda t, m: self.tray.notify(t, m, error=True))
         self.controller.permission_missing.connect(self._on_permission_missing)
         self.tray = Tray(hotkey, self)
         self.tray.setup_check_requested.connect(lambda: self.run_setup_check(manual=True))
         self.tray.hotkey_changed.connect(self._apply_hotkey)
         self.tray.quit_requested.connect(self.quit)
+        self.tray.set_voice_reply(settings.voice_reply)
+        self.tray.voice_reply_toggled.connect(self._tray_voice_reply)
         self._listener: HotkeyListener | None = None
         self._checker: SetupCheckWorker | None = None
         self.tray.show()
@@ -170,6 +177,16 @@ class BoxBoxApp(QObject):
         self._ocr_loader.failed.connect(
             lambda msg: self.tray.notify("BOX BOX: OCR unavailable", msg, error=True))
         self._ocr_loader.start()
+
+    def _tray_voice_reply(self, on: bool) -> None:
+        self.controller.set_voice_reply(on)
+        self._save_voice_reply(on)
+
+    def _save_voice_reply(self, on: bool) -> None:
+        self.tray.set_voice_reply(on)
+        if self._settings.voice_reply != on:
+            self._settings.voice_reply = on
+            save_settings(self._settings)
 
     def _preload_whisper(self) -> None:
         """Load the speech model once at startup (if downloaded), off the UI thread."""
@@ -260,6 +277,7 @@ class BoxBoxApp(QObject):
             self._checker.requestInterruption()
             self._checker.wait(int(OLLAMA_WAIT_MS))
         self.controller.cancel()
+        self._speaker.stop()
         self.controller.wait_for_workers(2000)
         self.tray.hide()
         self._app.quit()

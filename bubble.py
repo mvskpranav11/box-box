@@ -97,6 +97,7 @@ class Bubble(QFrame):
     question_submitted = Signal(str)
     talk_pressed = Signal()  # hold Space in an empty question box, or press the mic button
     talk_released = Signal()
+    voice_toggled = Signal(bool)  # spoken reply on/off
     resized = Signal()
 
     def __init__(self, parent: QWidget) -> None:
@@ -126,10 +127,14 @@ class Bubble(QFrame):
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.hide()
+        self.voice = QPushButton("🔇")
+        self.voice.setCheckable(True)
+        self.voice.setToolTip("Spoken reply: off")
+        self.voice.toggled.connect(self._on_voice_toggled)
         self.copy_button = QPushButton("Copy")
         self.copy_button.hide()
         self.copy_button.clicked.connect(self._copy)
-        for button in (self.offer, self.copy_button):
+        for button in (self.offer, self.copy_button, self.voice):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
@@ -157,6 +162,7 @@ class Bubble(QFrame):
         row.addWidget(self.offer)
         row.addWidget(self.progress, 1)
         row.addStretch()
+        row.addWidget(self.voice)
         row.addWidget(self.copy_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 10, 14, 10)
@@ -255,6 +261,22 @@ class Bubble(QFrame):
         self._fit()
         if focus:
             self.input.setFocus()
+
+    def set_voice_reply(self, on: bool, available: bool = True) -> None:
+        """Show the spoken-reply state without emitting voice_toggled."""
+        self.voice.blockSignals(True)
+        self.voice.setChecked(on)
+        self.voice.blockSignals(False)
+        self._show_voice_state(on)
+        self.voice.setVisible(available)
+
+    def _on_voice_toggled(self, on: bool) -> None:
+        self._show_voice_state(on)
+        self.voice_toggled.emit(on)
+
+    def _show_voice_state(self, on: bool) -> None:
+        self.voice.setText("🔈" if on else "🔇")
+        self.voice.setToolTip(f"Spoken reply: {'on' if on else 'off'}")
 
     def set_mic_available(self, available: bool, reason: str = "") -> None:
         """Grey out the mic (e.g. no microphone) with a tooltip explaining why."""
