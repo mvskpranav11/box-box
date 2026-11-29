@@ -188,7 +188,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   setting (default qwen2.5vl:3b). Approved.
 - Phase 5 (voice input): approved.
 - Phase 6 (spoken reply): approved.
-- Phase 7 (polish + eval): built, awaiting user approval. eval 25/25 (+1 quality-only wrong);
-  fresh clone → README steps → 268 tests pass, app starts/quits. Ctrl+C handler now installed
-  before startup (an early Ctrl+C during a ~16 s cold first start was lost).
-  `run_agent_eval.py` 8/8 (long paragraph translate+copy 10.7 s), `run_samples.py` 6/6.
+- Phase 7 (polish + eval): approved 2026-11-30. eval 25/25 (+1 quality-only wrong); fresh clone →
+  README steps → 268 tests pass, app starts/quits.
+- All phases of the brief are done. Open items: Windows is untested; peak RAM ~4.1–4.4 GB with
+  qwen2.5vl (moondream ~2.5 GB).
