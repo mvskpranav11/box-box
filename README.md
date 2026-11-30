@@ -1,5 +1,7 @@
 # BOX BOX
 
+[![tests](https://github.com/mvskpranav11/box-box/actions/workflows/tests.yml/badge.svg)](https://github.com/mvskpranav11/box-box/actions/workflows/tests.yml)
+
 A free, fully offline desktop AI helper. Press a hotkey, the screen freezes, draw a box (or take
 the full screen), then **copy the text**, **translate** it, **describe** the picture, or **ask**
 anything about it, by typing or by voice. Answers appear in a small bubble and can be read aloud.
@@ -9,7 +11,8 @@ Everything runs on your computer: OCR (RapidOCR), translation (Argos), speech-to
 (`qwen2.5:3b` for answers and tool use, `qwen2.5vl:3b` for images). The internet is only needed
 once, to download the models.
 
-> Tested on macOS (Apple Silicon, 8 GB RAM). The Windows code paths exist but are **not tested yet**.
+> Used daily on macOS (Apple Silicon, 8 GB RAM). The automated tests run on **macOS and Windows**
+> (Python 3.11 and 3.13) on every push; the live app (hotkey, capture, voice) is hand-tested on macOS only.
 
 ---
 
@@ -40,7 +43,12 @@ ollama pull moondream
 
 ## 3. Get BOX BOX and install it
 
-Clone your copy of the repository (or copy the project folder), then, in a terminal inside it:
+Clone the repository, then, in a terminal inside it:
+
+```bash
+git clone https://github.com/mvskpranav11/box-box.git && cd box-box
+```
+
 
 **macOS**
 

@@ -41,6 +41,12 @@ def test_log_memory_debug_only(caplog):
     assert rss_mb() > 1
 
 
+import sys  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="os.kill(SIGINT) terminates the process on Windows")
 def test_sigint_handler_calls_back(qtbot):
     import os
     import signal
