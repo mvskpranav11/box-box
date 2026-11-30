@@ -21,8 +21,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from config import VALID_ANSWER_LENGTHS, VALID_MODES, Settings
+from config import OCR_SCRIPTS, VALID_ANSWER_LENGTHS, VALID_MODES, Settings
 from hotkey import HotkeyError, parse_hotkey
+from tools.read_text import SCRIPT_LABELS
 from tools.translate import LANGUAGES, resolve_language
 
 VISION_CHOICES = {
@@ -48,6 +49,9 @@ def apply_form(current: Settings, form: dict[str, Any]) -> tuple[Settings, list[
     length = str(form["answer_length"])
     if length not in VALID_ANSWER_LENGTHS:
         errors.append(f"Unknown answer length: {length}")
+    script = str(form.get("ocr_script", current.ocr_script))
+    if script not in OCR_SCRIPTS:
+        errors.append(f"Unknown text script: {script}")
     agent, vision = str(form["agent_model"]).strip(), str(form["vision_model"]).strip()
     if not agent or not vision:
         errors.append("Model names can't be empty")
@@ -55,7 +59,8 @@ def apply_form(current: Settings, form: dict[str, Any]) -> tuple[Settings, list[
         return current, errors
     return replace(current, hotkey=hotkey, default_mode=mode, target_language=language,
                    agent_model=agent, vision_model=vision, answer_length=length,
-                   voice_reply=bool(form["voice_reply"])), []
+                   voice_reply=bool(form["voice_reply"]), ocr_script=script,
+                   voice_by_language=bool(form.get("voice_by_language", current.voice_by_language))), []
 
 
 class SettingsWindow(QDialog):
@@ -97,6 +102,13 @@ class SettingsWindow(QDialog):
         self.length.setCurrentText(current.answer_length)
         self.voice = QCheckBox("Speak answers aloud")
         self.voice.setChecked(current.voice_reply)
+        self.voice_lang = QCheckBox("Use a voice that matches the answer's language")
+        self.voice_lang.setChecked(current.voice_by_language)
+        self.script = QComboBox()
+        for key in OCR_SCRIPTS:
+            self.script.addItem(SCRIPT_LABELS[key], key)
+        self.script.setCurrentIndex(max(0, self.script.findData(current.ocr_script)))
+        self.script.setToolTip("Other scripts need a one-time download (about 8 MB) from Setup…")
         self.errors = QLabel("")
         self.errors.setStyleSheet("color: rgb(200, 40, 40);")
         self.errors.setWordWrap(True)
@@ -105,10 +117,12 @@ class SettingsWindow(QDialog):
         form.addRow("Hotkey", self.hotkey)
         form.addRow("Default mode", self.mode)
         form.addRow("Translate into", self.language)
+        form.addRow("Text script", self.script)
         form.addRow("Agent model", self.agent)
         form.addRow("Image model", self.vision)
         form.addRow("Answer length", self.length)
         form.addRow("Voice reply", self.voice)
+        form.addRow("", self.voice_lang)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
@@ -124,7 +138,8 @@ class SettingsWindow(QDialog):
         return {"hotkey": self.hotkey.text(), "default_mode": self.mode.currentText(),
                 "target_language": self.language.currentText(), "agent_model": self.agent.currentText(),
                 "vision_model": vision, "answer_length": self.length.currentText(),
-                "voice_reply": self.voice.isChecked()}
+                "voice_reply": self.voice.isChecked(), "ocr_script": self.script.currentData(),
+                "voice_by_language": self.voice_lang.isChecked()}
 
     def save(self) -> None:
         settings, errors = apply_form(self._current, self.form_values())

@@ -158,7 +158,24 @@ description, which is how it still reaches 86.5%. qwen2.5vl answers directly, in
 question on a new image on this machine. Ollama caches the image, so follow-ups take under
 half a second. moondream stays available in Settings for speed.
 
-## 5. Translation (Argos, offline)
+## 5. OCR for other scripts
+
+The built-in recognition model reads Latin, Chinese and Japanese. Each extra script has its own
+model, downloaded once (about 8–13 MB, checksum-verified) and chosen in Settings. One sentence per
+script, rendered with OS text shaping ([`scripts/run_ocr_scripts_check.py`](../scripts/run_ocr_scripts_check.py)):
+
+| Script | Built-in model | Script model |
+|---|---|---|
+| Cyrillic (Russian, Ukrainian, …) | 97% | **0%** |
+| Korean | 100% | **0%** |
+| Arabic | 100% | **3%** |
+| Devanagari (Hindi, Marathi, …) | 100% | **4%** |
+| Greek | 53% | **0%** |
+| Thai | 100% | **0%** |
+
+*(Character error rate; lower is better. This is a single-sentence smoke test per script, not a full benchmark.)*
+
+## 6. Translation (Argos, offline)
 
 | 36 paragraphs (es/fr/de → en) | chrF | Language detected | Median |
 |---|---|---|---|

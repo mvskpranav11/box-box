@@ -37,6 +37,7 @@ from setup_check import (
     SetupCheckWorker,
     SetupReport,
     download_language_pack,
+    download_ocr_script,
     download_speech_model,
     format_report,
     required_models,
@@ -141,8 +142,9 @@ class BoxBoxApp(QObject):
         self._clipboard = ClipboardBridge(self)
         self._transcriber = Transcriber()
         self._speaker = Speaker(parent=self)
+        self._speaker.match_language = settings.voice_by_language
         self._translator = ArgosTranslator()
-        self.engines = Engines(OcrEngine(), self._translator, OllamaVision(settings.vision_model),
+        self.engines = Engines(OcrEngine(settings.ocr_script), self._translator, OllamaVision(settings.vision_model),
                                OllamaProvider(settings.agent_model))
         services = Services(
             has_permission=capture.has_screen_capture_permission,
@@ -205,12 +207,18 @@ class BoxBoxApp(QObject):
                     "pull": lambda model, io: pull_model(ollama.Client(), model, io.progress, io.should_stop),
                     "speech": lambda _arg, io: self._download_speech_model(io),
                     "pack": self._setup_download_pack,
+                    "ocrscript": self._setup_download_ocr_script,
                 })
             self._setup_window.finished_downloads.connect(lambda: self.run_setup_check(manual=False))
         self._setup_window.show()
         self._setup_window.raise_()
         self._setup_window.activateWindow()
         self._setup_window.refresh()
+
+    def _setup_download_ocr_script(self, script: str, io: Any) -> str:
+        status = download_ocr_script(script, io.progress, io.should_stop)
+        self.engines.ocr.set_script(self._settings.ocr_script)  # reload with the new model
+        return status
 
     def _setup_download_pack(self, pair: str, io: Any) -> str:
         source, target = pair.split("-", 1)
@@ -238,13 +246,15 @@ class BoxBoxApp(QObject):
             self._apply_hotkey(parse_hotkey(new.hotkey))
         self.engines.llm.model = new.agent_model
         self.engines.vision.model = new.vision_model
+        self.engines.ocr.set_script(new.ocr_script)
+        self._speaker.match_language = new.voice_by_language
         self.controller.set_voice_reply(new.voice_reply)
         self.tray.set_voice_reply(new.voice_reply)
         self.controller.mode = Mode(new.default_mode)
         save_settings(self._settings)
         log.info("Settings saved")
-        if (new.agent_model, new.vision_model, new.target_language) != \
-                (old.agent_model, old.vision_model, old.target_language):
+        if (new.agent_model, new.vision_model, new.target_language, new.ocr_script) != \
+                (old.agent_model, old.vision_model, old.target_language, old.ocr_script):
             self.run_setup_check(manual=False)
 
     def _tray_voice_reply(self, on: bool) -> None:
@@ -319,7 +329,8 @@ class BoxBoxApp(QObject):
         self.tray.set_setup_status("Ollama: checking…")
         self._checker = SetupCheckWorker(required_models(self._settings), parent=self,
                                          target_language=resolve_language(self._settings.target_language),
-                                         speech_model_present=whisper_model_present)
+                                         speech_model_present=whisper_model_present,
+                                         ocr_script=self._settings.ocr_script)
         self._checker.finished_check.connect(lambda r: self._on_setup_checked(r, manual))
         self._checker.start()
 

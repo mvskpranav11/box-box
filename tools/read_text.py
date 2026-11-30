@@ -11,6 +11,7 @@ import logging
 import statistics
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from capture import Capture, Rect, crop, to_image_rect
@@ -152,6 +153,57 @@ def ocr_capture(capture: Capture, rect: Rect | None, engine: Any) -> list[str]:
     return lines
 
 
+# ---------- text scripts (extra recognition models) ----------
+
+SCRIPT_LABELS: dict[str, str] = {
+    "default": "Latin, Chinese, Japanese (built in)",
+    "cyrillic": "Cyrillic (Russian, Ukrainian, …)",
+    "korean": "Korean",
+    "arabic": "Arabic",
+    "devanagari": "Devanagari (Hindi, Marathi, …)",
+    "el": "Greek",
+    "th": "Thai",
+}
+SCRIPT_MODEL_VERSION = "PP-OCRv5"
+
+
+def script_model_key(script: str) -> str:
+    """RapidOCR's model name for a script, e.g. 'cyrillic' -> 'cyrillic_PP-OCRv5_rec_mobile'."""
+    return f"{script}_{SCRIPT_MODEL_VERSION}_rec_mobile"
+
+
+def script_model_path(script: str) -> Path:
+    """Where the downloaded model lives (~/.box_box/models/ocr/<key>.onnx)."""
+    from config import app_dir
+
+    return app_dir() / "models" / "ocr" / f"{script_model_key(script)}.onnx"
+
+
+def script_model_present(script: str) -> bool:
+    return script == "default" or script_model_path(script).is_file()
+
+
+def script_model_source(script: str) -> tuple[str, str]:
+    """(download URL, SHA-256) from RapidOCR's own model registry (not hard-coded here)."""
+    import rapidocr
+    import yaml
+
+    registry = yaml.safe_load((Path(rapidocr.__file__).parent / "default_models.yaml").read_text())
+    entry = registry["onnxruntime"][SCRIPT_MODEL_VERSION]["rec"][script_model_key(script)]
+    return entry["model_dir"], entry["SHA256"]
+
+
+def ocr_params(script: str, model_path: Path | None) -> dict[str, Any]:
+    """RapidOCR parameters: our tuning, plus the script's recognition model when one is set."""
+    params = dict(OCR_PARAMS)
+    if script != "default" and model_path is not None:
+        from rapidocr.utils.typings import LangRec, ModelType, OCRVersion
+
+        params.update({"Rec.lang_type": LangRec(script), "Rec.ocr_version": OCRVersion(SCRIPT_MODEL_VERSION),
+                       "Rec.model_type": ModelType.MOBILE, "Rec.model_path": str(model_path)})
+    return params
+
+
 # ---------- engine ----------
 
 def _disable_onnx_mem_pattern() -> None:
@@ -177,9 +229,21 @@ def _disable_onnx_mem_pattern() -> None:
 class OcrEngine:
     """RapidOCR, loaded once (at startup, in a worker) and shared. Thread-safe."""
 
-    def __init__(self) -> None:
+    def __init__(self, script: str = "default") -> None:
         self._engine: Any = None
         self._lock = threading.Lock()
+        self._script = script
+
+    @property
+    def script(self) -> str:
+        return self._script
+
+    def set_script(self, script: str) -> None:
+        """Switch text script; the engine reloads on next use."""
+        with self._lock:
+            if script != self._script:
+                self._script, self._engine = script, None
+                log.info("OCR script set to %s", script)
 
     def load(self) -> None:
         with self._lock:
@@ -189,8 +253,13 @@ class OcrEngine:
             _disable_onnx_mem_pattern()
             from rapidocr import RapidOCR
 
-            self._engine = RapidOCR(params=OCR_PARAMS)
-            log.info("OCR engine loaded in %.1f s", time.perf_counter() - start)
+            script = self._script
+            if not script_model_present(script):  # not downloaded yet: built-in model for now
+                log.warning("OCR model for %s not downloaded; using the built-in model", script)
+                script = "default"
+            path = script_model_path(script) if script != "default" else None
+            self._engine = RapidOCR(params=ocr_params(script, path))
+            log.info("OCR engine (%s) loaded in %.1f s", script, time.perf_counter() - start)
 
     def recognize(self, image: Any) -> list[OcrBox]:
         import numpy as np

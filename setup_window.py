@@ -133,7 +133,7 @@ class SetupWindow(QDialog):
             if ok:
                 source = dict(choices)[name]
                 self._download(item, "pack", f"{source}-{arg}")
-        elif kind in ("pull", "speech"):
+        elif kind in ("pull", "speech", "ocrscript"):
             self._download(item, kind, arg)
 
     def _download(self, item: SetupItem, kind: str, arg: str) -> None:

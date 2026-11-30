@@ -44,3 +44,15 @@ def test_window_shows_errors(qtbot):
     w.hotkey.setText("nonsense")
     w.save()
     assert w.result_settings is None and "Hotkey" in w.errors.text()
+
+
+def test_script_and_voice_language_settings(qtbot):
+    new, errors = apply_form(Settings(), form(ocr_script="cyrillic", voice_by_language=False))
+    assert errors == [] and new.ocr_script == "cyrillic" and new.voice_by_language is False
+    _, errors = apply_form(Settings(), form(ocr_script="klingon"))
+    assert errors == ["Unknown text script: klingon"]
+    w = SettingsWindow(Settings(), lambda: [])
+    qtbot.addWidget(w)
+    w.script.setCurrentIndex(w.script.findData("korean"))
+    w.save()
+    assert w.result_settings.ocr_script == "korean"

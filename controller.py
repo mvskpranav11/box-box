@@ -26,7 +26,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from agent import Agent, AgentResult
 from chips import ACTIONS, Chip, ChipOutcome
 from tools.base import Session
-from tts import SentenceSplitter, copy_phrase, split_sentences
+from tts import MIN_CHARS_TO_DETECT, SentenceSplitter, copy_phrase, split_sentences
 from voice_input import MAX_RECORD_S, NO_MIC, Heard
 from workers import TaskIO, TaskWorker
 
@@ -121,6 +121,7 @@ class Controller(QObject):
         self._voice_reply = voice_reply
         self._splitter = SentenceSplitter()
         self._spoke_stream = False
+        self._voice_language_set = False
         self._record_timer = QTimer(self)
         self._record_timer.setSingleShot(True)
         self._record_timer.timeout.connect(self.stop_talk)
@@ -185,11 +186,23 @@ class Controller(QObject):
             self._speaker.stop()
         self._splitter = SentenceSplitter()
         self._spoke_stream = False
+        self._voice_language_set = False
+
+    def _choose_voice(self, text: str) -> None:
+        """Once per answer: detect its language (from enough text) and tell the speaker."""
+        if self._voice_language_set or self._speaker is None or len(text) < MIN_CHARS_TO_DETECT:
+            return
+        from tools.translate import detect_language
+
+        detected = detect_language(text)
+        self._speaker.set_language(detected[0] if detected else None)
+        self._voice_language_set = True
 
     def _speak_token(self, text: str) -> None:
         """Streamed answer text: speak each sentence as soon as it is complete."""
         if self._voice_reply and self._speaker is not None:
             for sentence in self._splitter.feed(text):
+                self._choose_voice(sentence)
                 self._speaker.say(sentence)
             self._spoke_stream = True
 
@@ -204,10 +217,13 @@ class Controller(QObject):
             sentences = [x for x in self._splitter.flush() if x in text]
         else:
             sentences = split_sentences(text)
+        if not copied:
+            self._choose_voice(text)
         for sentence in sentences:
             self._speaker.say(sentence)
         self._splitter = SentenceSplitter()
         self._spoke_stream = False
+        self._voice_language_set = False
 
     # ----- hotkey / selection -----
 

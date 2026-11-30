@@ -87,12 +87,46 @@ def copy_phrase(summary: str) -> str:
     return re.sub(r"\s*\((\d+ lines?)\)", r", \1", first).strip()
 
 
+# ---------- voice per language ----------
+
+HOME_REGION = {"en": "US", "fr": "FR", "es": "ES", "pt": "PT", "de": "DE", "it": "IT", "nl": "NL", "zh": "CN",
+               "ja": "JP", "ko": "KR", "ru": "RU", "ar": "SA", "hi": "IN", "el": "GR", "th": "TH", "sv": "SE"}
+ARGOS_TO_LOCALE = {"zt": ("zh", "TW"), "pb": ("pt", "BR"), "nb": ("nb", "NO")}
+MIN_CHARS_TO_DETECT = 20
+
+
+def _tier(voice_id: str) -> int:
+    """Voice quality from its identifier: premium > enhanced > compact > eloquence > novelty."""
+    v = voice_id.lower()
+    for rank, word in ((4, "premium"), (3, "enhanced"), (2, "compact"), (1, "eloquence")):
+        if word in v:
+            return rank
+    return 0
+
+
+def pick_voice(voices: list[tuple[str, str]], language: str | None, default_locale: str) -> str | None:
+    """Best voice id for `language` (an Argos/ISO code), or None to keep the default voice.
+
+    `voices` = (identifier, locale like 'fr_FR'). Keeps the default voice when the answer is already
+    in its language; prefers premium/enhanced voices, then the language's home region."""
+    if not language:
+        return None
+    lang, region = ARGOS_TO_LOCALE.get(language, (language, HOME_REGION.get(language, "")))
+    if default_locale.split("_")[0] == lang and (not region or language not in ARGOS_TO_LOCALE):
+        return None
+    matches = [(vid, loc) for vid, loc in voices if loc.split("_")[0] == lang]
+    if not matches:
+        return None
+    return max(matches, key=lambda m: (_tier(m[0]), m[1].endswith(f"_{region}")))[0]
+
+
 # ---------- backends ----------
 
 class SpeechBackend(Protocol):
     def start(self, sentence: str) -> None: ...
     def is_speaking(self) -> bool: ...
     def stop(self) -> None: ...
+    def set_language(self, language: str | None) -> None: ...
 
 
 class NSSpeechBackend:
@@ -104,6 +138,18 @@ class NSSpeechBackend:
         self._synth = NSSpeechSynthesizer.alloc().initWithVoice_(None)
         if self._synth is None:
             raise RuntimeError("NSSpeechSynthesizer unavailable")
+        self._cls = NSSpeechSynthesizer
+        self._voices: list[tuple[str, str]] | None = None
+
+    def set_language(self, language: str | None) -> None:
+        """Speak the next sentences with a voice for `language` (None = system default)."""
+        if self._voices is None:
+            self._voices = [(str(v), str(self._cls.attributesForVoice_(v)["VoiceLocaleIdentifier"]))
+                            for v in self._cls.availableVoices()]
+        default = self._cls.defaultVoice()
+        default_locale = str(self._cls.attributesForVoice_(default)["VoiceLocaleIdentifier"])
+        voice = pick_voice(self._voices, language, default_locale) or default
+        self._synth.setVoice_(voice)
 
     def start(self, sentence: str) -> None:
         if not self._synth.startSpeakingString_(sentence):
@@ -122,6 +168,9 @@ class SayBackend:
     def __init__(self) -> None:
         self._proc: subprocess.Popen[bytes] | None = None
 
+    def set_language(self, language: str | None) -> None:
+        """`say` keeps the system voice (voice choice is in the main macOS backend)."""
+
     def start(self, sentence: str) -> None:
         self._proc = subprocess.Popen(["say", sentence], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -138,7 +187,7 @@ class Pyttsx3Backend:
 
     def __init__(self, engine_factory: Callable[[], Any] | None = None) -> None:
         self._factory = engine_factory
-        self._jobs: queue.Queue[str | None] = queue.Queue()
+        self._jobs: queue.Queue[Any] = queue.Queue()
         self._speaking = threading.Event()
         self._engine: Any = None
         self._ready = threading.Event()
@@ -157,6 +206,9 @@ class Pyttsx3Backend:
             sentence = self._jobs.get()
             if sentence is None:
                 return
+            if isinstance(sentence, tuple):  # ("voice", id)
+                self._engine.setProperty("voice", sentence[1])
+                continue
             self._speaking.set()
             try:
                 self._engine.say(sentence)
@@ -165,6 +217,19 @@ class Pyttsx3Backend:
                 log.exception("pyttsx3 failed")
             finally:
                 self._speaking.clear()
+
+    def set_language(self, language: str | None) -> None:
+        """Pick a pyttsx3 voice whose languages/id mention the language (else keep the default)."""
+        if self._engine is None:
+            return
+        try:
+            voices = [(v.id, _voice_locale(v)) for v in self._engine.getProperty("voices")]
+            default_locale = voices[0][1] if voices else ""
+            chosen = pick_voice(voices, language, default_locale) or (voices[0][0] if voices else None)
+            if chosen:
+                self._jobs.put(("voice", chosen))  # applied on the speech thread
+        except Exception:  # noqa: BLE001
+            log.warning("Could not choose a voice", exc_info=True)
 
     def start(self, sentence: str) -> None:
         self._speaking.set()
@@ -176,6 +241,18 @@ class Pyttsx3Backend:
     def stop(self) -> None:
         if self._engine is not None:
             self._engine.stop()
+
+
+def _voice_locale(voice: Any) -> str:
+    """pyttsx3 voice -> 'xx_YY'-ish locale (from .languages or the id)."""
+    for lang in getattr(voice, "languages", None) or []:
+        text = lang.decode(errors="ignore") if isinstance(lang, bytes) else str(lang)
+        text = text.strip("\x05\x00 ").replace("-", "_")
+        if text:
+            return text
+    vid = str(getattr(voice, "id", "")).lower()
+    match = re.search(r"\b([a-z]{2})[-_]([a-z]{2})\b", vid)
+    return f"{match.group(1)}_{match.group(2).upper()}" if match else ""
 
 
 def make_backend() -> SpeechBackend | None:
@@ -206,7 +283,10 @@ class Speaker(QObject):
         self._factory = backend_factory
         self._backend: SpeechBackend | None = None
         self._loaded = False
-        self._queue: list[str] = []
+        self._queue: list[tuple[str, str | None]] = []
+        self.match_language = True
+        self._language: str | None = None  # language of the answer being spoken
+        self._backend_language: str | None = None
         self._timer = QTimer(self)
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self._pump)
@@ -227,12 +307,16 @@ class Speaker(QObject):
             self._backend = self._factory()
         return self._backend
 
+    def set_language(self, language: str | None) -> None:
+        """Language of the answer that is about to be spoken (None = default voice)."""
+        self._language = language if self.match_language else None
+
     def say(self, text: str) -> None:
         """Queue one sentence (cleaned; nothing queued if it has no words)."""
         sentence = clean_for_speech(text)
         if not sentence or self._get_backend() is None:
             return
-        self._queue.append(sentence)
+        self._queue.append((sentence, self._language))
         self._pump()
         if not self._timer.isActive():
             self._timer.start()
@@ -240,6 +324,7 @@ class Speaker(QObject):
     def stop(self) -> None:
         """Drop everything queued and cut the current sentence."""
         self._queue.clear()
+        self._language = None
         self._timer.stop()
         if self._backend is not None and self._backend.is_speaking():
             self._backend.stop()
@@ -252,8 +337,11 @@ class Speaker(QObject):
         if not self._queue:
             self._timer.stop()
             return
-        sentence = self._queue.pop(0)
+        sentence, language = self._queue.pop(0)
         try:
+            if language != self._backend_language and hasattr(backend, "set_language"):
+                backend.set_language(language)
+                self._backend_language = language
             backend.start(sentence)
             self.spoken.append(sentence)
         except Exception:  # noqa: BLE001 - never let speech break the app

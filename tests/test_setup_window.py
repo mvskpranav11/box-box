@@ -1,3 +1,5 @@
+import pytest
+
 from setup_check import SetupFacts, SetupItem, pull_model, setup_complete, setup_items
 from setup_window import SetupWindow, source_language_choices
 
@@ -96,3 +98,26 @@ def test_window_download_failure_offers_retry(qtbot):
     w.rows["agent_model"]["button"].click()
     qtbot.waitUntil(lambda: "offline" in w.rows["agent_model"]["detail"].text(), timeout=5000)
     assert w.rows["agent_model"]["button"].text() == "Retry"
+
+
+def test_ocr_script_row_and_download(tmp_path, monkeypatch):
+    import hashlib
+
+    import setup_check
+    from tools import read_text
+
+    items = {i.key: i for i in setup_items(facts(ocr_script="cyrillic", ocr_script_present=False))}
+    assert items["ocr_script"].action == "ocrscript:cyrillic" and not setup_complete(list(items.values()))
+    assert "ocr_script" not in {i.key for i in setup_items(facts())}  # default script: no row
+
+    payload = b"fake onnx"
+    monkeypatch.setattr(read_text, "script_model_source", lambda s: ("http://x/m.onnx", hashlib.sha256(payload).hexdigest()))
+    monkeypatch.setattr(read_text, "script_model_path", lambda s: tmp_path / f"{s}.onnx")
+    monkeypatch.setattr(setup_check, "download_file", lambda url, dest, p, stop: dest.write_bytes(payload))
+    assert "ready" in setup_check.download_ocr_script("cyrillic", lambda p: None, lambda: False)
+    assert (tmp_path / "cyrillic.onnx").read_bytes() == payload
+
+    monkeypatch.setattr(setup_check, "download_file", lambda url, dest, p, stop: dest.write_bytes(b"tampered"))
+    with pytest.raises(ValueError, match="checksum"):
+        setup_check.download_ocr_script("korean", lambda p: None, lambda: False)
+    assert not (tmp_path / "korean.onnx").exists()

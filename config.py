@@ -20,6 +20,9 @@ VALID_ANSWER_LENGTHS = ("short", "detailed")
 DEFAULT_AGENT_MODEL = "qwen2.5:3b"
 DEFAULT_VISION_MODEL = "qwen2.5vl:3b"  # better at specific questions; "moondream" is faster
 DEFAULT_TARGET_LANGUAGE = "English"
+# Text scripts OCR can read; "default" = the bundled model (Latin, Chinese, Japanese). Details
+# (labels, model files) live in tools/read_text.py.
+OCR_SCRIPTS = ("default", "cyrillic", "korean", "arabic", "devanagari", "el", "th")
 
 
 def app_dir() -> Path:
@@ -54,6 +57,8 @@ class Settings:
     agent_model: str = DEFAULT_AGENT_MODEL
     vision_model: str = DEFAULT_VISION_MODEL
     answer_length: str = "short"
+    ocr_script: str = "default"
+    voice_by_language: bool = True
 
 
 def _coerce(name: str, value: Any, default: Any) -> Any:
@@ -61,6 +66,8 @@ def _coerce(name: str, value: Any, default: Any) -> Any:
     if type(value) is not type(default):
         return default
     if name == "default_mode" and value not in VALID_MODES:
+        return default
+    if name == "ocr_script" and value not in OCR_SCRIPTS:
         return default
     if name == "answer_length" and value not in VALID_ANSWER_LENGTHS:
         return default

@@ -84,3 +84,33 @@ def test_noise_filter():
     assert not is_noise(OcrBox("3", 0, 0, 20, 30, 0.97))  # a confident page number
     assert not is_noise(OcrBox("7 €", 0, 0, 60, 30, 0.6))
     assert order_lines([OcrBox("O", 0, 0, 200, 200, 0.73)]) == []
+
+
+def test_script_registry_and_params():
+    from config import OCR_SCRIPTS
+    from tools.read_text import SCRIPT_LABELS, ocr_params, script_model_key, script_model_source
+
+    assert set(SCRIPT_LABELS) == set(OCR_SCRIPTS)
+    url, sha = script_model_source("cyrillic")  # read from the installed RapidOCR registry
+    assert url.endswith(script_model_key("cyrillic") + ".onnx") and len(sha) == 64
+    base = ocr_params("default", None)
+    assert "Rec.model_path" not in base and base["Global.use_cls"] is False
+    p = ocr_params("korean", __import__("pathlib").Path("/m/k.onnx"))
+    assert p["Rec.model_path"] == "/m/k.onnx" and p["Rec.lang_type"].value == "korean"
+
+
+def test_engine_falls_back_when_script_model_missing(tmp_path, monkeypatch):
+    from tools import read_text
+
+    monkeypatch.setattr(read_text, "script_model_path", lambda s: tmp_path / "missing.onnx")
+    seen = {}
+
+    class FakeRapid:
+        def __init__(self, params):
+            seen.update(params)
+
+    import rapidocr
+    monkeypatch.setattr(rapidocr, "RapidOCR", FakeRapid)
+    engine = read_text.OcrEngine("cyrillic")
+    engine.load()
+    assert "Rec.model_path" not in seen  # built-in model used until the download happens

@@ -189,6 +189,16 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   `docs/BENCHMARK.md` (write-up). `agent.AgentOptions` (short_schemas/guards/offer_read_text) exist
   only for ablations; defaults = shipped behaviour. Copy "right payload" = whole translation
   (closer to EN ref than to source, ≥60% of ref length); translation quality scored separately.
+- Phase 10 (add-ons; Table→CSV dropped by the user): `docs/ARCHITECTURE.md` (Mermaid: components,
+  state machine, agent sequence) + overview diagram in README. OCR scripts: setting `ocr_script`
+  (config.OCR_SCRIPTS; default = bundled PP-OCRv6 model: Latin/Chinese/Japanese). Others use
+  RapidOCR PP-OCRv5 mobile rec models downloaded via our certifi downloader + SHA-256 check
+  (URL/SHA read from rapidocr's default_models.yaml) into ~/.box_box/models/ocr; `OcrEngine`
+  falls back to built-in if missing; Setup row "Text script". Arabic needs `python-bidi`
+  (user approved). Voice per language: setting `voice_by_language` (default on); `tts.pick_voice`
+  ranks premium > enhanced > compact > eloquence, home region; default voice kept if answer is in
+  its language; language detected once per answer (≥ 20 chars). Demo: `docs/DEMO.md` shot list +
+  `scripts/make_gif.py` (PyAV + Pillow, no ffmpeg; Pillow merges identical frames).
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -208,6 +218,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   peak RAM ~4.1–4.4 GB with qwen2.5vl (moondream ~2.5 GB).
 - Phase 8 (CI): approved.
 - MCP server: dropped by the user.
-- Phase 9 (benchmark + write-up): built; CI matrix trimmed to Python 3.13 on both OSes.
-- Next: smaller add-ons (table→CSV, architecture diagram, demo GIF, voice per language, more OCR
-  scripts).
+- Phase 9 (benchmark + write-up): approved; CI matrix trimmed to Python 3.13 on both OSes.
+- Phase 10 (architecture doc, OCR scripts, voice per language, demo tooling): built, awaiting approval.
+  The demo GIF itself is the user's to record.

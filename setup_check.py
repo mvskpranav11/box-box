@@ -306,6 +306,8 @@ class SetupFacts:
     is_mac: bool
     accessibility: bool | None = None
     screen_recording: bool | None = None
+    ocr_script: str = "default"
+    ocr_script_present: bool = True
 
 
 def model_item(key: str, label: str, model: str, facts: SetupFacts) -> SetupItem:
@@ -333,6 +335,14 @@ def setup_items(facts: SetupFacts) -> list[SetupItem]:
         items.append(SetupItem("language", "Translation", False,
                                f"No language pack into {facts.target_name} yet (60–300 MB each)",
                                f"pack:{facts.target}", "Choose language…"))
+    if facts.ocr_script != "default":
+        from tools.read_text import SCRIPT_LABELS
+
+        label = SCRIPT_LABELS.get(facts.ocr_script, facts.ocr_script)
+        items.append(SetupItem("ocr_script", "Text script", True, f"{label} model ready")
+                     if facts.ocr_script_present else
+                     SetupItem("ocr_script", "Text script", False, f"{label} model not downloaded (about 8 MB)",
+                               f"ocrscript:{facts.ocr_script}", "Download"))
     items.append(SetupItem("speech", "Speech model", True, "Whisper base ready") if facts.speech_present else
                  SetupItem("speech", "Speech model", False, "Not downloaded (about 145 MB). Typing works without it.",
                            "speech", "Download"))
@@ -392,9 +402,43 @@ def gather_facts(settings: Settings, client_factory: Callable[[], OllamaLister] 
         from hotkey import accessibility_trusted
 
         accessibility, screen = accessibility_trusted(), has_screen_capture_permission()
+    from tools.read_text import script_model_present
+
     return SetupFacts(ollama_ok, installed, settings.agent_model, settings.vision_model, target,
                       language_name(target), frozenset(default_pairs_provider()), whisper_model_present(),
-                      is_mac, accessibility, screen)
+                      is_mac, accessibility, screen, settings.ocr_script,
+                      script_model_present(settings.ocr_script))
+
+
+# ---------- OCR script models ----------
+
+def ocr_script_problem(script: str, present: bool) -> SetupProblem | None:
+    if present or script == "default":
+        return None
+    from tools.read_text import SCRIPT_LABELS
+
+    return SetupProblem(f"Text model for {SCRIPT_LABELS.get(script, script)} not downloaded",
+                        "Open Setup… and press Download (about 8 MB, one time).")
+
+
+def download_ocr_script(script: str, progress: Callable[[int], None], should_stop: Callable[[], bool]) -> str:
+    """Download and checksum-verify a script's recognition model."""
+    import hashlib
+
+    from tools.read_text import SCRIPT_LABELS, script_model_path, script_model_source
+
+    url, sha256 = script_model_source(script)
+    dest = script_model_path(script)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_suffix(".part")
+    download_file(url, part, progress, should_stop)
+    digest = hashlib.sha256(part.read_bytes()).hexdigest()
+    if digest != sha256:
+        part.unlink(missing_ok=True)
+        raise ValueError("The downloaded text model failed its checksum; please try again.")
+    part.replace(dest)
+    log.info("OCR model for %s downloaded (%d KB)", script, dest.stat().st_size // 1024)
+    return f"{SCRIPT_LABELS.get(script, script)} text model ready"
 
 
 def format_report(report: SetupReport) -> str:
@@ -431,6 +475,7 @@ class SetupCheckWorker(QThread):
         target_language: str | None = None,
         pairs_provider: Callable[[], set[tuple[str, str]]] = default_pairs_provider,
         speech_model_present: Callable[[], bool] | None = None,
+        ocr_script: str = "default",
     ) -> None:
         super().__init__(parent)
         self._models = models
@@ -438,6 +483,7 @@ class SetupCheckWorker(QThread):
         self._target = target_language
         self._pairs_provider = pairs_provider
         self._speech_present = speech_model_present
+        self._ocr_script = ocr_script
 
     def run(self) -> None:
         """Thread body: build the client, check, emit."""
@@ -445,6 +491,12 @@ class SetupCheckWorker(QThread):
             report = check_setup(self._client_factory(), self._models)
             if self._target:
                 problem = language_pack_problem(self._target, self._pairs_provider())
+                if problem:
+                    report = SetupReport(report.problems + (problem,))
+            if self._ocr_script != "default":
+                from tools.read_text import script_model_present
+
+                problem = ocr_script_problem(self._ocr_script, script_model_present(self._ocr_script))
                 if problem:
                     report = SetupReport(report.problems + (problem,))
             if self._speech_present is not None:

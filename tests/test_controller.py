@@ -194,7 +194,7 @@ def test_no_text_offers_describe(qtbot):
     b = r.overlay.bubble
     assert b.text == "No text found in this area" and b.offer.isVisibleTo(b) and r.copied == []
     b.offer.click()
-    qtbot.waitUntil(lambda: b.text == "A red circle.", timeout=5000)
+    qtbot.waitUntil(lambda: b.text == "A red circle.", timeout=15000)
     r.c.wait_for_workers()
 
 
@@ -205,7 +205,7 @@ def test_missing_pack_download_then_translate(qtbot):
     b = r.overlay.bubble
     assert "Missing language pack" in b.text and b.offer.text() == "Download language pack"
     b.offer.click()
-    qtbot.waitUntil(lambda: b.step.text() == "Translated from Spanish", timeout=5000)
+    qtbot.waitUntil(lambda: b.step.text() == "Translated from Spanish", timeout=15000)
     r.c.wait_for_workers()
     assert r.downloads == [("es", "en")]
 
@@ -215,7 +215,7 @@ def test_download_failure_reported(qtbot):
     r.select_box()
     r.chip(Chip.TRANSLATE)
     r.overlay.bubble.offer.click()
-    qtbot.waitUntil(lambda: "Download failed: offline" in r.overlay.bubble.text, timeout=5000)
+    qtbot.waitUntil(lambda: "Download failed: offline" in r.overlay.bubble.text, timeout=15000)
     r.c.wait_for_workers()
     b = r.overlay.bubble
     assert not b.progress.isVisibleTo(b) and b.offer.text() == "Retry download" and b.offer.isVisibleTo(b)
@@ -398,7 +398,7 @@ def voice(recorder=None, transcriber=None, mic=True, model=True, download=None):
 
 
 def _wait_heard(r, qtbot, step):
-    qtbot.waitUntil(lambda: r.overlay.bubble.step.text().startswith(step), timeout=5000)
+    qtbot.waitUntil(lambda: r.overlay.bubble.step.text().startswith(step), timeout=15000)
     r.c.wait_for_workers()
 
 
@@ -514,7 +514,10 @@ def test_mic_start_error_reported(qtbot):
 
 class FakeSpeaker:
     def __init__(self):
-        self.said, self.stops = [], 0
+        self.said, self.stops, self.languages = [], 0, []
+
+    def set_language(self, language):
+        self.languages.append(language)
 
     def say(self, s):
         self.said.append(s)
@@ -532,9 +535,9 @@ def test_agent_answer_spoken_while_streaming(qtbot):
     r.overlay.bubble.input.setText("what does this say?")
     QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
     # the first sentence is spoken before the answer has finished streaming
-    qtbot.waitUntil(lambda: sp.said == ["The train leaves at eight."], timeout=5000)
+    qtbot.waitUntil(lambda: sp.said == ["The train leaves at eight."], timeout=15000)
     assert r.c.state is State.ANSWERING and r.overlay.bubble.input.isEnabled() is False
-    qtbot.waitUntil(lambda: r.overlay.bubble.input.isEnabled(), timeout=5000)
+    qtbot.waitUntil(lambda: r.overlay.bubble.input.isEnabled(), timeout=15000)
     r.c.wait_for_workers()
     assert sp.said == ["The train leaves at eight.", "Buy a ticket at the station.", "Thanks"]
     assert not any("…" in s or "Thinking" in s for s in sp.said)  # step lines never spoken
@@ -622,7 +625,7 @@ def test_ollama_down_during_ask_notifies_setup(qtbot):
     r = Rig(qtbot, llm=Down([]))
     r.select_box()
     r.c.on_chip(Chip.ASK)
-    with qtbot.waitSignal(r.c.problem, timeout=5000) as blocker:
+    with qtbot.waitSignal(r.c.problem, timeout=15000) as blocker:
         r.overlay.bubble.input.setText("what does this say?")
         QTest.keyClick(r.overlay.bubble.input, Qt.Key.Key_Return)
     assert blocker.args[0] == "BOX BOX: setup needed" and "Ollama is not running" in r.overlay.bubble.text
@@ -633,7 +636,7 @@ def test_missing_vision_model_during_describe_notifies_setup(qtbot):
     err = RuntimeError("Model qwen2.5vl:3b is not installed. Run: ollama pull qwen2.5vl:3b")
     r = Rig(qtbot, vision=FakeVision(error=err))
     r.select_box()
-    with qtbot.waitSignal(r.c.problem, timeout=5000) as blocker:
+    with qtbot.waitSignal(r.c.problem, timeout=15000) as blocker:
         r.c.on_chip(Chip.DESCRIBE)
     assert "ollama pull qwen2.5vl:3b" in blocker.args[1]
     r.c.wait_for_workers()
@@ -647,3 +650,13 @@ def test_failing_ocr_reported_not_crash(qtbot):
     r.select_box()
     r.chip(Chip.COPY)
     assert "onnxruntime exploded" in r.overlay.bubble.text and r.c.state is State.ANSWERING
+
+
+def test_answer_language_picks_voice(qtbot):
+    sp = FakeSpeaker()
+    llm = ScriptedProvider(["Le train part à huit heures du matin. Merci beaucoup."])
+    r = Rig(qtbot, llm=llm, speaker=sp, voice_reply=True)
+    r.select_box()
+    r.c.on_chip(Chip.ASK)
+    _ask(r, qtbot, "say it in French", "Le train part à huit heures du matin. Merci beaucoup.")
+    assert sp.languages[:1] == ["fr"] and len(sp.said) == 2

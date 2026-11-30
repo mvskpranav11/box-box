@@ -2,6 +2,7 @@ import pytest
 
 from tts import (
     Pyttsx3Backend,
+    pick_voice,
     SentenceSplitter,
     Speaker,
     clean_for_speech,
@@ -136,3 +137,50 @@ def test_pyttsx3_backend_runs_engine_in_its_own_thread():
     assert calls[0] == ("Hello there.", "tts") and not b.is_speaking()
     b.stop()
     assert calls[-1] == ("stop", "")
+
+
+# ---------- voice per language ----------
+
+VOICES = [("com.apple.voice.compact.en-US.Samantha", "en_US"),
+          ("com.apple.eloquence.fr-FR.Eddy", "fr_FR"), ("com.apple.voice.compact.fr-CA.Amelie", "fr_CA"),
+          ("com.apple.voice.premium.fr-FR.Thomas", "fr_FR"), ("com.apple.eloquence.ko-KR.Flo", "ko_KR"),
+          ("com.apple.voice.compact.zh-TW.Meijia", "zh_TW"), ("com.apple.voice.compact.zh-CN.Tingting", "zh_CN")]
+
+
+def test_pick_voice_prefers_quality_then_home_region():
+    assert pick_voice(VOICES, "fr", "en_US") == "com.apple.voice.premium.fr-FR.Thomas"
+    no_premium = [v for v in VOICES if "premium" not in v[0]]
+    assert pick_voice(no_premium, "fr", "en_US") == "com.apple.voice.compact.fr-CA.Amelie"  # compact beats eloquence
+    assert pick_voice(VOICES, "ko", "en_US") == "com.apple.eloquence.ko-KR.Flo"
+
+
+def test_pick_voice_keeps_default_or_none():
+    assert pick_voice(VOICES, "en", "en_US") is None  # already the default's language
+    assert pick_voice(VOICES, None, "en_US") is None
+    assert pick_voice(VOICES, "ru", "en_US") is None  # no Russian voice installed -> default
+    assert pick_voice(VOICES, "zt", "en_US") == "com.apple.voice.compact.zh-TW.Meijia"
+
+
+def test_speaker_switches_backend_language_once(qtbot):
+    class LangBackend(FakeBackend):
+        def __init__(self):
+            super().__init__()
+            self.langs = []
+
+        def set_language(self, lang):
+            self.langs.append(lang)
+
+    b = LangBackend()
+    sp = Speaker(lambda: b)
+    sp.set_language("fr")
+    sp.say("Bonjour tout le monde.")
+    b.finish()
+    sp.say("Encore une phrase.")
+    qtbot.waitUntil(lambda: len(b.started) == 2, timeout=1000)
+    assert b.langs == ["fr"]  # set once for the answer, not per sentence
+    sp.match_language = False
+    sp.set_language("ko")
+    b.finish()
+    sp.say("Hello again.")
+    qtbot.waitUntil(lambda: len(b.started) == 3, timeout=1000)
+    assert b.langs == ["fr", None]  # matching off -> default voice

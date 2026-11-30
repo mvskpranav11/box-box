@@ -136,8 +136,14 @@ Examples for **Ask**: "translate this and copy it", "what does this say?", "summ
 
 ## 7. Settings
 
-Tray menu → **Settings…**: hotkey, default mode (box/full), *Translate into* language, agent model,
-image model, answer length (short/detailed), voice reply. Changes apply immediately and are saved
+Tray menu → **Settings…**: hotkey, default mode (box/full), *Translate into* language,
+**text script**, agent model, image model, answer length (short/detailed), voice reply, and
+**a voice that matches the answer's language**.
+
+**Text script:** the built-in OCR reads Latin, Chinese and Japanese. To read **Cyrillic (Russian,
+Ukrainian…), Korean, Arabic, Devanagari (Hindi…), Greek or Thai**, pick it here; Setup… then offers
+a one-time download of that script's model (about 8–13 MB). The answer's language also picks a
+matching installed voice for spoken replies (French answers in a French voice, and so on). Changes apply immediately and are saved
 in `~/.box_box/settings.json`. Logs are in `~/.box_box/logs/box_box.log`.
 
 ### Image model choice
@@ -173,6 +179,9 @@ Full benchmark (models, OCR, design ablations, charts): see [docs/BENCHMARK.md](
 (`pip install -r requirements-dev.txt`, then `scripts/make_bench.py`, `scripts/benchmark.py`,
 `scripts/plot_benchmark.py`).
 
+OCR for other scripts (downloads the script models, renders test sentences):
+`scripts/run_ocr_scripts_check.py`. Recording a demo GIF: [docs/DEMO.md](docs/DEMO.md).
+
 macOS-only checks without microphone/speakers: `scripts/run_voice_check.py` (speech-to-text) and
 `scripts/run_tts_check.py` (spoken-reply timing).
 
@@ -190,7 +199,22 @@ macOS-only checks without microphone/speakers: `scripts/run_voice_check.py` (spe
 - **"Didn't catch that"**: speak a bit longer and closer to the mic, then release Space.
 - **Stop the app**: tray menu → *Quit BOX BOX*, or Ctrl+C in the terminal.
 
-## 10. Project layout
+## 10. Architecture
+
+```mermaid
+flowchart LR
+    K[Hotkey] --> O[Frozen overlay + box] --> C{Chips / Ask / voice}
+    C -->|Copy · Translate| T["Tools: OCR · Argos"]
+    C -->|Ask| A[Agent loop] -->|tool calls| L[("Ollama: qwen2.5:3b")]
+    A --> T
+    C -->|Describe · picture questions| V[("Ollama: qwen2.5vl:3b")]
+    T --> B[Answer bubble] --> S[Spoken reply]
+    A --> B
+```
+
+Details, the state machine and the agent loop step by step: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## 11. Project layout
 
 `main.py` (start + wiring) · `controller.py` (state machine) · `overlay.py`, `chips.py`,
 `bubble.py` (UI) · `capture.py` · `tools/` (read_text, translate, describe_image,
