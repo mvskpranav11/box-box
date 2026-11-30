@@ -132,11 +132,14 @@ class Rig:
         return self.overlays[-1]
 
     def select_box(self):
+        """Drag a box on the backdrop. Starts below the toolbar (top centre, ~y 16-56; its width
+        depends on font metrics, so a press near it could land on a button on some machines)."""
         self.c.on_hotkey()
         o = self.overlay
-        QTest.mousePress(o, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
-        QTest.mouseMove(o, QPoint(250, 150))
-        QTest.mouseRelease(o, Qt.MouseButton.LeftButton, pos=QPoint(250, 150))
+        QTest.mousePress(o, Qt.MouseButton.LeftButton, pos=QPoint(50, 100))
+        QTest.mouseMove(o, QPoint(250, 200))
+        QTest.mouseRelease(o, Qt.MouseButton.LeftButton, pos=QPoint(250, 200))
+        assert self.c.state is State.CHOOSING, f"no selection was made (state {self.c.state})"
 
     def chip(self, chip):
         self.c.on_chip(chip)
@@ -156,7 +159,7 @@ def test_selection_starts_ocr_and_shows_chips(qtbot, caplog):
     caplog.set_level(logging.INFO)
     r = Rig(qtbot)
     r.select_box()
-    assert r.c.state is State.CHOOSING and r.saved == [Selection(Mode.BOX, Rect(50, 50, 200, 100))]
+    assert r.c.state is State.CHOOSING and r.saved == [Selection(Mode.BOX, Rect(50, 100, 200, 100))]
     assert r.overlay.chip_panel is not None and r.overlay.chip_panel.isVisible()
     qtbot.waitUntil(lambda: r.c.session.ocr_ready, timeout=3000)
     assert "SELECTING -> CHOOSING" in caplog.text
