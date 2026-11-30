@@ -175,6 +175,12 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   to "Ollama stopped responding…".
 - Eval: `scripts/eval.py` + `eval/cases.json` (26 cases; `optional` = skipped if image missing,
   `quality_only` = reported, not scored) replaced run_samples.py / run_agent_eval.py.
+- Phase 8 (CI): public repo github.com/mvskpranav11/box-box; `.github/workflows/tests.yml` runs
+  pytest offscreen on macos-latest + windows-latest × Python 3.11/3.13 on push/PR (pip cache).
+  Windows: 266 passed, 2 skipped (SIGINT test — os.kill(SIGINT) terminates on Windows; Retina
+  capture test). Commit email = GitHub noreply (history rewritten before first push; local
+  backup branch `backup-before-email-rewrite`, never pushed). CI covers unit tests only — the
+  live hotkey/capture/voice/TTS on Windows are still hand-untested.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -190,5 +196,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Phase 6 (spoken reply): approved.
 - Phase 7 (polish + eval): approved 2026-11-30. eval 25/25 (+1 quality-only wrong); fresh clone →
   README steps → 268 tests pass, app starts/quits.
-- All phases of the brief are done. Open items: Windows is untested; peak RAM ~4.1–4.4 GB with
-  qwen2.5vl (moondream ~2.5 GB).
+- All phases of the brief are done. Open items: live Windows run untested (unit tests green in CI);
+  peak RAM ~4.1–4.4 GB with qwen2.5vl (moondream ~2.5 GB).
+- Phase 8 (CI): built, awaiting approval. First run green on all 4 jobs.
+- Roadmap agreed: 9 MCP server, 10 benchmark + write-up, 11 smaller add-ons (table→CSV, diagram,
+  demo GIF, voice per language, more OCR scripts).
