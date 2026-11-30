@@ -7,3 +7,6 @@ debug/
 *.log
 .DS_Store
 samples/car.png
+
+# local AI-assistant working notes (kept on this machine, not published)
+CLAUDE.md
