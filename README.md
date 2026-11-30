@@ -12,7 +12,7 @@ Everything runs on your computer: OCR (RapidOCR), translation (Argos), speech-to
 once, to download the models.
 
 > Used daily on macOS (Apple Silicon, 8 GB RAM). The automated tests run on **macOS and Windows**
-> (Python 3.11 and 3.13) on every push; the live app (hotkey, capture, voice) is hand-tested on macOS only.
+> (Python 3.13) on every push; the live app (hotkey, capture, voice) is hand-tested on macOS only.
 
 ---
 
@@ -23,7 +23,7 @@ agent beat the 7B. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
 ## 1. Requirements
 
 - macOS 13+ or Windows 10/11
-- **Python 3.11 or newer** (3.13 tested): <https://www.python.org/downloads/>
+- **Python 3.13** recommended (that's what CI tests; 3.11+ should work): <https://www.python.org/downloads/>
 - About **10 GB free disk** (Python packages ~2.5 GB, models ~7 GB)
 - 8 GB RAM works; close heavy apps (browsers) for the smoothest experience
 

@@ -176,7 +176,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
 - Eval: `scripts/eval.py` + `eval/cases.json` (26 cases; `optional` = skipped if image missing,
   `quality_only` = reported, not scored) replaced run_samples.py / run_agent_eval.py.
 - Phase 8 (CI): public repo github.com/mvskpranav11/box-box; `.github/workflows/tests.yml` runs
-  pytest offscreen on macos-latest + windows-latest × Python 3.11/3.13 on push/PR (pip cache).
+  pytest offscreen on macos-latest + windows-latest, Python 3.13 only (user's choice after the
+  macOS 3.11 job was repeatedly cancelled for lack of GitHub macOS runners), on push/PR (pip cache).
   Windows: 266 passed, 2 skipped (SIGINT test — os.kill(SIGINT) terminates on Windows; Retina
   capture test). Commit email = GitHub noreply (history rewritten before first push; local
   backup branch `backup-before-email-rewrite`, never pushed). CI covers unit tests only — the
@@ -207,6 +208,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   peak RAM ~4.1–4.4 GB with qwen2.5vl (moondream ~2.5 GB).
 - Phase 8 (CI): approved.
 - MCP server: dropped by the user.
-- Phase 9 (benchmark + write-up): built, awaiting approval.
+- Phase 9 (benchmark + write-up): built; CI matrix trimmed to Python 3.13 on both OSes.
 - Next: smaller add-ons (table→CSV, architecture diagram, demo GIF, voice per language, more OCR
   scripts).

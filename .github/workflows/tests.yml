@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        python: ["3.11", "3.13"]
+        python: ["3.13"]
     env:
       QT_QPA_PLATFORM: offscreen  # no display on CI runners
       BOX_BOX_HOME: ${{ github.workspace }}/.box_box_ci
