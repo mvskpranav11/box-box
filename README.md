@@ -1,8 +1,5 @@
 # BOX BOX
 
-[![tests](https://github.com/mvskpranav11/box-box/actions/workflows/tests.yml/badge.svg)](https://github.com/mvskpranav11/box-box/actions/workflows/tests.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
 **Draw a box around anything on your screen and ask about it, fully offline.**
 
 Press a hotkey and the screen freezes. Box a paragraph, a photo or a menu, then **copy the text**,
