@@ -14,12 +14,12 @@ machine through [Ollama](https://ollama.com). It runs comfortably on an 8 GB lap
 
 | | |
 |---|---|
-| 📋 **Copy text** | OCR only what's inside the box, in reading order, columns included |
-| 🌍 **Translate** | offline translation; detects the source language |
-| 🖼️ **Describe / ask about images** | "which car is this?" → *"The car in the picture is a BMW M3."* |
-| 💬 **Ask** | a local agent (qwen2.5:3b) that chains tools: *"translate this and copy it"* |
-| 🎤 **Voice** | hold Space to ask; answers can be spoken, in a voice that matches their language |
-| 🔤 **Scripts** | Latin, Chinese and Japanese built in; Cyrillic, Korean, Arabic, Hindi, Greek and Thai as small downloads |
+| **Copy text** | OCR only what's inside the box, in reading order, columns included |
+| **Translate** | offline translation; detects the source language |
+| **Describe / ask about images** | "which car is this?" → *"The car in the picture is a BMW M3."* |
+| **Ask** | a local agent (qwen2.5:3b) that chains tools: *"translate this and copy it"* |
+| **Voice** | hold Space to ask; answers can be spoken, in a voice that matches their language |
+| **Scripts** | Latin, Chinese and Japanese built in; Cyrillic, Korean, Arabic, Hindi, Greek and Thai as small downloads |
 
 ## Results
 
