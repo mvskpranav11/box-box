@@ -1,0 +1,462 @@
+{
+ "suite": "vision",
+ "variant": "moondream",
+ "env": {
+  "date": "2026-11-30T14:17",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 85.3734173749981,
+ "peak_rss_mb": 88,
+ "swap_mb_start": 3366,
+ "swap_mb_end": 3278,
+ "rows": [
+  {
+   "case": "s00_3yellowsquare",
+   "q": "What color are the squares?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white square with three yellow squares arranged in a triangular formation. The yellow squares are evenly spaced, creating a sense of balance and symmetry. The white square serves as the backgro",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 4.427491499998723,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s00_3yellowsquare",
+   "q": "How many squares are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white square with three yellow squares arranged in a triangular formation. The yellow squares are evenly spaced, creating a sense of balance and symmetry. The white square serves as the backgro",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.230066040996462,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s00_3yellowsquare",
+   "q": "Describe this image.",
+   "answer": "The image features a white square with three yellow squares arranged in a triangular formation. The yellow squares are evenly spaced, creating a sense of balance and symmetry. The white square serves as the background, providing a stark contrast to the vibrant yellow squares. The image does not cont",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.457104083005106,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "What color is the circle?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a white square with a blue dot in the center, creating a sense of movement and dynamism. The dot appears to be in motion, as if it's floating or spinning, giving the impression of a dynamic scene",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 3.6927163750006002,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "How many circles are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a white square with a blue dot in the center, creating a sense of movement and dynamism. The dot appears to be in motion, as if it's floating or spinning, giving the impression of a dynamic scene",
+   "ok": false,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.5621108330014977,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "Describe this image.",
+   "answer": "The image presents a white square with a blue dot in the center, creating a sense of movement and dynamism. The dot appears to be in motion, as if it's floating or spinning, giving the impression of a dynamic scene. The background is a solid gray color, providing a stark contrast to the white square",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.2817327919983654,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "What color are the circles?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white background with two green circles positioned at the top center and bottom center, creating a sense of balance and symmetry. The circles are slightly overlapping, adding depth and dimensio",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.9106476250017295,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "How many circles are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white background with two green circles positioned at the top center and bottom center, creating a sense of balance and symmetry. The circles are slightly overlapping, adding depth and dimensio",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.230281333999301,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "Describe this image.",
+   "answer": "The image features a white background with two green circles positioned at the top center and bottom center, creating a sense of balance and symmetry. The circles are slightly overlapping, adding depth and dimension to the image. The overall composition is simple yet visually appealing, with the whi",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.0452225000044564,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "What color is the square?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white square with a green square in the center, creating a striking contrast against the white background. The white square is slightly off-center to the left, while the green square is central",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.9590228329980164,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "How many squares are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white square with a green square in the center, creating a striking contrast against the white background. The white square is slightly off-center to the left, while the green square is central",
+   "ok": false,
+   "fallback": true,
+   "error": "",
+   "seconds": 1.7366329580036108,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "Describe this image.",
+   "answer": "The image features a white square with a green square in the center, creating a striking contrast against the white background. The white square is slightly off-center to the left, while the green square is centrally located. The image is in portrait orientation, and the background is a solid gray c",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.215136666993203,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s04_4bluetriangle",
+   "q": "What color are the triangles?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between the white background and the blue triangles. There are four blue triangles arranged in a straight line, with the first triangle positioned at the top left corner, the ",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 3.4453064580011414,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s04_4bluetriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between the white background and the blue triangles. There are four blue triangles arranged in a straight line, with the first triangle positioned at the top left corner, the ",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.737473666005826,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s04_4bluetriangle",
+   "q": "Describe this image.",
+   "answer": "The image presents a striking contrast between the white background and the blue triangles. There are four blue triangles arranged in a straight line, with the first triangle positioned at the top left corner, the second triangle at the top right corner, the third triangle at the bottom left corner,",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.4372431250012596,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s05_2bluetriangle",
+   "q": "What color are the triangles?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white background with two blue triangles positioned diagonally across the frame. The triangles are slightly tilted, creating a sense of movement and dynamism. The image does not contain any tex",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.9591328339956817,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s05_2bluetriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are two triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.17535958399821538,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s05_2bluetriangle",
+   "q": "Describe this image.",
+   "answer": "The image features a white background with two blue triangles positioned diagonally across the frame. The triangles are slightly tilted, creating a sense of movement and dynamism. The image does not contain any text or additional objects, and the relative positions of the triangles remain constant, ",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.066763249997166,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s06_4bluesquare",
+   "q": "What color are the squares?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between a white background and a series of blue squares arranged in a diagonal line. The squares are evenly spaced, creating a sense of order and symmetry. The image is a flat",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.7941212079967954,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s06_4bluesquare",
+   "q": "How many squares are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between a white background and a series of blue squares arranged in a diagonal line. The squares are evenly spaced, creating a sense of order and symmetry. The image is a flat",
+   "ok": false,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.1608720420044847,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s06_4bluesquare",
+   "q": "Describe this image.",
+   "answer": "The image presents a striking contrast between a white background and a series of blue squares arranged in a diagonal line. The squares are evenly spaced, creating a sense of order and symmetry. The image is a flat, two-dimensional representation of the blue squares, with no depth or three-dimension",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.12085679199663,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s07_4bluetriangle",
+   "q": "What color are the triangles?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between the white background and the blue triangles. There are four blue triangles arranged in a straight line, with the first triangle positioned at the top left corner, the ",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 3.7071313749984256,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s07_4bluetriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between the white background and the blue triangles. There are four blue triangles arranged in a straight line, with the first triangle positioned at the top left corner, the ",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.712662874997477,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s07_4bluetriangle",
+   "q": "Describe this image.",
+   "answer": "The image presents a striking contrast between the white background and the blue triangles. There are four blue triangles arranged in a straight line, with the first triangle positioned at the top left corner, the second triangle at the top right corner, the third triangle at the bottom left corner,",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.4702814589982154,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s08_3greentriangle",
+   "q": "What color are the triangles?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image presents a striking contrast between the white background and the green triangles. There are three green triangles arranged in a line, with the largest triangle positioned at the top and the smallest at t",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.7744330419955077,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s08_3greentriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are three triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.16637558399816044,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s08_3greentriangle",
+   "q": "Describe this image.",
+   "answer": "The image presents a striking contrast between the white background and the green triangles. There are three green triangles arranged in a line, with the largest triangle positioned at the top and the smallest at the bottom. The triangles are evenly spaced, creating a sense of balance and symmetry i",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.2257623330006027,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s09_2yellowtriangle",
+   "q": "What color are the triangles?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white background with two yellow triangles positioned diagonally across the frame. The triangles are slightly overlapping each other, creating a sense of depth and dimension. The image does not",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.6824328749935376,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s09_2yellowtriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are two triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.1620916669999133,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s09_2yellowtriangle",
+   "q": "Describe this image.",
+   "answer": "The image features a white background with two yellow triangles positioned diagonally across the frame. The triangles are slightly overlapping each other, creating a sense of depth and dimension. The image does not contain any text or other discernible objects, and the relative positions of the tria",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.0300642500005779,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s10_1bluesquare",
+   "q": "What color is the square?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white square with a blue square in the center, creating a striking contrast against the white background. The square in the center is slightly larger than the surrounding squares, drawing the v",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 3.433552709000651,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s10_1bluesquare",
+   "q": "How many squares are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a white square with a blue square in the center, creating a striking contrast against the white background. The square in the center is slightly larger than the surrounding squares, drawing the v",
+   "ok": false,
+   "fallback": true,
+   "error": "",
+   "seconds": 0.8652156250027474,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s10_1bluesquare",
+   "q": "Describe this image.",
+   "answer": "The image features a white square with a blue square in the center, creating a striking contrast against the white background. The square in the center is slightly larger than the surrounding squares, drawing the viewer's attention. The image is presented in a grid format, with the white squares arr",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.9345686660017236,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s11_1yellowcircle",
+   "q": "What color is the circle?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image shows a white square with a yellow circle in the center, creating a striking contrast against the white background. The circle is slightly larger than the square, giving it a prominent position in the ima",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 2.5790847079988453,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s11_1yellowcircle",
+   "q": "How many circles are in the picture?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image shows a white square with a yellow circle in the center, creating a striking contrast against the white background. The circle is slightly larger than the square, giving it a prominent position in the ima",
+   "ok": false,
+   "fallback": true,
+   "error": "",
+   "seconds": 0.967686333002348,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "s11_1yellowcircle",
+   "q": "Describe this image.",
+   "answer": "The image shows a white square with a yellow circle in the center, creating a striking contrast against the white background. The circle is slightly larger than the square, giving it a prominent position in the image. The overall composition is simple yet visually appealing, with the yellow circle b",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.662252374997479,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  },
+  {
+   "case": "car",
+   "q": "What make and model is this car?",
+   "answer": "The image model could not answer the question directly. Its description of the image: The image features a striking red BMW car parked in a garage. The car is positioned facing the camera, showcasing its sleek design and vibrant color. The garage itself is a large, open space with a concrete floor a",
+   "ok": true,
+   "fallback": true,
+   "error": "",
+   "seconds": 4.858019416999014,
+   "ollama": {
+    "moondream:latest": 1.2
+   }
+  }
+ ]
+}

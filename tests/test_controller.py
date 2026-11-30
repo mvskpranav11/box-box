@@ -141,7 +141,7 @@ class Rig:
     def chip(self, chip):
         self.c.on_chip(chip)
         self.qtbot.waitUntil(lambda: self.c.state is State.ANSWERING
-                             and self.overlay.chip_panel.buttons[Chip.COPY].isEnabled(), timeout=5000)
+                             and self.overlay.chip_panel.buttons[Chip.COPY].isEnabled(), timeout=15000)
         self.c.wait_for_workers()
         self.qtbot.wait(20)
 

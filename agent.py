@@ -156,6 +156,16 @@ def tool_message(name: str, content: str) -> dict[str, Any]:
     return {"role": "tool", "content": content, "tool_name": name}
 
 
+@dataclass(frozen=True)
+class AgentOptions:
+    """Design switches. Defaults = the shipped behaviour; the others exist for the benchmark's
+    ablations (scripts/benchmark.py) to measure what each decision is worth."""
+
+    short_schemas: bool = True  # False: tools' own schemas (model writes the text into arguments)
+    guards: bool = True  # False: no copy/translate intent checks, no target/payload fixes
+    offer_read_text: bool = False  # True: offer read_text even when OCR text is in the prompt
+
+
 @dataclass
 class AgentResult:
     """Final answer plus what happened on the way."""
@@ -172,16 +182,19 @@ class Agent:
     """Runs one user question (with the session's history) to a final answer."""
 
     def __init__(self, provider: ChatProvider, session: Session,
-                 available: dict[str, Tool] | None = None, max_steps: int = MAX_TOOL_STEPS) -> None:
+                 available: dict[str, Tool] | None = None, max_steps: int = MAX_TOOL_STEPS,
+                 options: AgentOptions = AgentOptions()) -> None:
         self.provider = provider
         self.session = session
         self.available = available or tools.ALL_TOOLS
         self.max_steps = max_steps
+        self.options = options
 
     def tool_definitions(self, ocr_text: str) -> list[dict[str, Any]]:
         """All tools (agent-facing schemas), except read_text when OCR text is in the prompt."""
-        return [agent_definition(t) for name, t in self.available.items()
-                if not (name == "read_text" and ocr_text.strip())]
+        define = agent_definition if self.options.short_schemas else Tool.definition
+        return [define(t) for name, t in self.available.items()
+                if self.options.offer_read_text or not (name == "read_text" and ocr_text.strip())]
 
     def run(self, question: str, io: Any) -> AgentResult:
         session = self.session
@@ -247,7 +260,7 @@ class Agent:
         return result
 
     def _normalized(self, call: ToolCall) -> ToolCall:
-        if call.arguments is None:
+        if call.arguments is None or not self.options.short_schemas:
             return call
         return ToolCall(call.name, normalize_args(call.name, call.arguments,
                                                   bool(self.session.last_translation)))
@@ -285,7 +298,8 @@ class Agent:
             return f"unknown tool '{call.name}'"
         if call.arguments is None:
             return "arguments are not valid JSON"
-        errors = validate_args(agent_schema(tool), call.arguments)
+        schema = agent_schema(tool) if self.options.short_schemas else tool.input_schema
+        errors = validate_args(schema, call.arguments)
         return "; ".join(errors) if errors else None
 
     def _run_call(self, call: ToolCall, question: str, ocr_text: str,
@@ -293,19 +307,23 @@ class Agent:
         """Guard, run and record one tool call (counts as a step either way)."""
         result.steps += 1
         messages.append(assistant_tool_message(call))
-        args, refusal = guard(call, question)
+        if self.options.guards:
+            args, refusal = guard(call, question)
+        else:
+            args, refusal = dict(call.arguments or {}), None
         if refusal is not None:
             log.info("Guard blocked %s: %s", call.name, refusal)
             messages.append(tool_message(call.name, refusal))
             return
-        if call.name == "copy_to_clipboard":
+        label = "text"
+        if call.name == "copy_to_clipboard" and self.options.short_schemas:
             text, label = copy_payload(args["what"], ocr_text, self.session.last_translation,
-                                       self._last_answer(), self._translated_now)
+                                       self._last_answer(), self._translated_now and self.options.guards)
             if text is None:
                 messages.append(tool_message(call.name, label))
                 return
             args = {"text": text}
-        if call.name == "translate":
+        if call.name == "translate" and self.options.short_schemas:
             source = self._last_answer() if args.pop("what") == "answer" else ocr_text
             if not source.strip():
                 messages.append(tool_message(call.name, "There is no text to translate."))

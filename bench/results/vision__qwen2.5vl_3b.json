@@ -1,0 +1,462 @@
+{
+ "suite": "vision",
+ "variant": "qwen2.5vl:3b",
+ "env": {
+  "date": "2026-11-30T14:16",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 229.19076520800445,
+ "peak_rss_mb": 61,
+ "swap_mb_start": 3404,
+ "swap_mb_end": 3390,
+ "rows": [
+  {
+   "case": "s00_3yellowsquare",
+   "q": "What color are the squares?",
+   "answer": "The squares in the image are yellow.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 18.03591887500079,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s00_3yellowsquare",
+   "q": "How many squares are in the picture?",
+   "answer": "There are three squares in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4294137500037323,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s00_3yellowsquare",
+   "q": "Describe this image.",
+   "answer": "The image shows three yellow squares arranged horizontally. The middle square is the largest, and the two squares on the ends are smaller.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.3417409999965457,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "What color is the circle?",
+   "answer": "The circle in the image is blue.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.604237334002391,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "How many circles are in the picture?",
+   "answer": "There is one circle in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4453416250034934,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "Describe this image.",
+   "answer": "The image shows a blue circle on a white background.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.5977095830021426,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "What color are the circles?",
+   "answer": "The circles in the image are green.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.50306108299992,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "How many circles are in the picture?",
+   "answer": "There are two green circles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4620680000007269,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "Describe this image.",
+   "answer": "The image shows two green circles placed on a white background. The circles are positioned close to each other, with one slightly above and to the left of the other.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.877462167001795,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "What color is the square?",
+   "answer": "The square in the picture is green.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 14.95711379199929,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "How many squares are in the picture?",
+   "answer": "There is one square in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.422551083000144,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "Describe this image.",
+   "answer": "The image shows a green square.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.403330958004517,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s04_4bluetriangle",
+   "q": "What color are the triangles?",
+   "answer": "The triangles in the image are blue.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 14.973814667006081,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s04_4bluetriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are four triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.43139787499967497,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s04_4bluetriangle",
+   "q": "Describe this image.",
+   "answer": "The image shows four blue triangles arranged in a row. The triangles are identical in size and shape, and they are evenly spaced apart.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.370135625002149,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s05_2bluetriangle",
+   "q": "What color are the triangles?",
+   "answer": "The triangles in the image are blue.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.048909083998296,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s05_2bluetriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are two triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4267025829976774,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s05_2bluetriangle",
+   "q": "Describe this image.",
+   "answer": "The image shows two blue triangles. The triangle at the top is larger and has a more pointed top, while the triangle at the bottom is smaller and has a more rounded top. Both triangles are solid blue and appear to be floating against a white background.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.829865166997479,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s06_4bluesquare",
+   "q": "What color are the squares?",
+   "answer": "The squares in the image are blue.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 14.720821707996947,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s06_4bluesquare",
+   "q": "How many squares are in the picture?",
+   "answer": "There are four squares in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.42056512499402743,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s06_4bluesquare",
+   "q": "Describe this image.",
+   "answer": "The image shows four blue squares arranged in a 2x2 grid. The squares are aligned horizontally and vertically, with each square occupying one cell in the grid. The squares are evenly spaced and have a consistent size.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 2.4569993749973946,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s07_4bluetriangle",
+   "q": "What color are the triangles?",
+   "answer": "The triangles in the image are blue.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 14.87769108399516,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s07_4bluetriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are four triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4207727499961038,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s07_4bluetriangle",
+   "q": "Describe this image.",
+   "answer": "The image shows four blue triangles arranged in a row. The triangles are of different sizes, with the largest triangle on the right and the smallest triangle on the left.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.763157166999008,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s08_3greentriangle",
+   "q": "What color are the triangles?",
+   "answer": "The triangles in the image are green.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.65161754199653,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s08_3greentriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are three triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.45909858400409576,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s08_3greentriangle",
+   "q": "Describe this image.",
+   "answer": "The image shows three green triangles arranged in a specific pattern. The largest triangle is positioned at the top right, the medium-sized triangle is at the bottom left, and the smallest triangle is in the center. The triangles are evenly spaced and aligned in a diagonal line from the top left to ",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 3.6134542080035317,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s09_2yellowtriangle",
+   "q": "What color are the triangles?",
+   "answer": "The triangles in the image are yellow.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.799990125000477,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s09_2yellowtriangle",
+   "q": "How many triangles are in the picture?",
+   "answer": "There are two triangles in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4576994579983875,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s09_2yellowtriangle",
+   "q": "Describe this image.",
+   "answer": "The image shows two yellow triangles. The larger triangle is positioned at the top, and the smaller triangle is positioned at the bottom.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 1.4708696660018177,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s10_1bluesquare",
+   "q": "What color is the square?",
+   "answer": "The square in the image is blue.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 16.71153116699861,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s10_1bluesquare",
+   "q": "How many squares are in the picture?",
+   "answer": "There is one square in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.4279075419981382,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s10_1bluesquare",
+   "q": "Describe this image.",
+   "answer": "The image shows a blue square on a white background.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.5762090839998564,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s11_1yellowcircle",
+   "q": "What color is the circle?",
+   "answer": "The circle in the image is yellow.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.69983116700314,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s11_1yellowcircle",
+   "q": "How many circles are in the picture?",
+   "answer": "There is one circle in the picture.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.43860175000008894,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "s11_1yellowcircle",
+   "q": "Describe this image.",
+   "answer": "The image shows a single yellow circle on a white background.",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 0.6377739589952398,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  },
+  {
+   "case": "car",
+   "q": "What make and model is this car?",
+   "answer": "The car in the picture is a BMW M3. The distinctive features that identify it include the large air intakes on the front bumper, the aggressive front bumper design, and the overall stance of the car. The BMW M3 is a high-performance variant of the BMW 3 Series, known for its powerful engines and spo",
+   "ok": true,
+   "fallback": false,
+   "error": "",
+   "seconds": 15.786251290999644,
+   "ollama": {
+    "qwen2.5vl:3b": 1.57
+   }
+  }
+ ]
+}

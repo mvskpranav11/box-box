@@ -345,3 +345,34 @@ def test_ollama_down_at_start_gives_clear_message():
     except RuntimeError as exc:
         message = str(exc)
     assert message.startswith("Ollama is not running")
+
+
+# ---------- ablation switches (benchmark) ----------
+
+from agent import AgentOptions  # noqa: E402
+
+
+def test_long_schemas_offer_text_fields_and_pass_model_text(make_session):
+    s = make_session(ocr=ocr_with(SPANISH))
+    provider = ScriptedProvider([ToolCall("copy_to_clipboard", {"text": "model wrote this"})])
+    Agent(provider, s, options=AgentOptions(short_schemas=False)).run("copy the text", RecordingIO())
+    assert "text" in provider.calls[0]["schemas"]["copy_to_clipboard"]["properties"]
+    assert s.copied == ["model wrote this"]  # no payload substitution
+
+
+def test_guards_off_lets_unrequested_copy_through(make_session):
+    s = make_session(ocr=ocr_with(SPANISH))
+    turns = [ToolCall("copy_to_clipboard", {"what": "text"})]
+    Agent(ScriptedProvider(turns), s, options=AgentOptions(guards=False)).run("what does this say?", RecordingIO())
+    assert s.copied == [SPANISH]
+
+
+def test_offer_read_text_switch(make_session):
+    s = make_session(ocr=ocr_with(SPANISH))
+    provider = ScriptedProvider(["It is Spanish."])
+    Agent(provider, s, options=AgentOptions(offer_read_text=True)).run("what does this say?", RecordingIO())
+    assert "read_text" in provider.calls[0]["tools"]
+
+
+def test_default_options_unchanged(make_session):
+    assert AgentOptions() == AgentOptions(short_schemas=True, guards=True, offer_read_text=False)

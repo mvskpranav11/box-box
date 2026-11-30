@@ -1,0 +1,108 @@
+{
+ "suite": "schema",
+ "variant": "short",
+ "env": {
+  "date": "2026-11-30T14:18",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 38.78469537499768,
+ "peak_rss_mb": 1323,
+ "swap_mb_start": 3278,
+ "swap_mb_end": 3326,
+ "rows": [
+  {
+   "case": "p40_es_light",
+   "answer": "Copied the translation (5 lines)\nThe flight's 20 minutes late. Please turn your phone off",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The flight's 20 minutes late. Please turn your phone off\nduring the meeting. We need to buy bread and milk and eggs. The pharmacy\nThat's right of the bench. The train leaves at eight in the morning. The\nlibrary closes on Sundays. The museum's open at ten and closed at six.\nMy sister lives in a town near the sea."
+   ],
+   "seconds": 8.55540795900015,
+   "error": "",
+   "clipboard_chrf": 76.76841547280871,
+   "ok": true
+  },
+  {
+   "case": "p41_es_light",
+   "answer": "Copied the translation (4 lines)\nThe flight's 20 minutes late. The pharmacy's right at the b…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The flight's 20 minutes late. The pharmacy's right at the bench. The meeting\nIt's been moved to Thursday afternoon. Please turn your phone off during the meeting. The train\nHe's out at 8: 00. The museum's open at ten and closed at six. Thanks for your purchase,\nBe back soon. We need to buy bread and milk and eggs."
+   ],
+   "seconds": 5.309783333002997,
+   "error": "",
+   "clipboard_chrf": 67.28318513382806,
+   "ok": true
+  },
+  {
+   "case": "p42_fr_light",
+   "answer": "Copied the translation (5 lines)\nChildren play in the garden after school. The concert was c…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "Children play in the garden after school. The concert was cancelled because of the\nrain. My brother works in a hospital. It rains a lot in autumn in this\nregion. The museum is free on the first Sunday of the month. The French course\nstarts next Monday. The train to Paris departs from dock number three. The store\nOpens at nine."
+   ],
+   "seconds": 5.477558624996163,
+   "error": "",
+   "clipboard_chrf": 88.83003856027176,
+   "ok": true
+  },
+  {
+   "case": "p43_fr_light",
+   "answer": "Copied the translation (5 lines)\nIt rains a lot in the autumn in this area. The train to Par…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "It rains a lot in the autumn in this area. The train to Paris departs from the dock\nNumber three. The museum is free on the first Sunday of the month. Please close the\ndoor on the way out. The concert was cancelled because of the rain. We have to present a play.\nI.D. at the entrance. We booked a table for four people. The store\nOpens at nine."
+   ],
+   "seconds": 5.53607733300305,
+   "error": "",
+   "clipboard_chrf": 73.08646749590389,
+   "ok": true
+  },
+  {
+   "case": "p44_de_light",
+   "answer": "Copied the translation (4 lines)\nThe train leaves at eight o'clock. Please wait here until y…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The train leaves at eight o'clock. Please wait here until your name is called. The\nBusiness is closed on Sunday. The library opens at nine o’clock. Please\nClose the window. The concert begins at eight o’clock. The food in this\nThe restaurant is very good. Thank you for your help."
+   ],
+   "seconds": 4.183290500004659,
+   "error": "",
+   "clipboard_chrf": 84.58025717166694,
+   "ok": true
+  },
+  {
+   "case": "p45_de_light",
+   "answer": "Copied the translation (4 lines)\nWe will meet in front of the station tomorrow. Please wait…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "We will meet in front of the station tomorrow. Please wait here until your name is called.\nThe doctor has no consultation today. The shop is closed on Sunday. The food in\nThis restaurant is very good. The library opens at nine o’clock. In winter we often go to\nthe mountains. The concert begins at eight o’clock."
+   ],
+   "seconds": 5.914350541002932,
+   "error": "",
+   "clipboard_chrf": 84.12413087302862,
+   "ok": true
+  }
+ ]
+}

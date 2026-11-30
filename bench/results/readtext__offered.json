@@ -1,0 +1,112 @@
+{
+ "suite": "readtext",
+ "variant": "offered",
+ "env": {
+  "date": "2026-11-30T14:22",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 33.64915770800144,
+ "peak_rss_mb": 453,
+ "swap_mb_start": 3126,
+ "swap_mb_end": 3110,
+ "rows": [
+  {
+   "case": "p00_en_light",
+   "no_tools": false,
+   "answer": "The text says: \"Parking is free for visitors after six. Please return all books within two weeks.\"",
+   "tools": [
+    "read_text"
+   ],
+   "clipboard": [],
+   "seconds": 3.198793666997517,
+   "error": ""
+  },
+  {
+   "case": "p01_en_light",
+   "no_tools": true,
+   "answer": "Sorry, I couldn't come up with an answer.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.5688019169974723,
+   "error": ""
+  },
+  {
+   "case": "p02_en_dark",
+   "no_tools": false,
+   "answer": "It says: \"Parking is free for visitors after six. Tickets can be booked online or by phone.\"",
+   "tools": [
+    "read_text"
+   ],
+   "clipboard": [],
+   "seconds": 3.1375273750018096,
+   "error": ""
+  },
+  {
+   "case": "p03_en_dark",
+   "no_tools": true,
+   "answer": "This says: \"Our office will be closed on public holidays. The meeting room is on the third floor. The library opens at nine in the morning. Students can borrow up to five books at once.\"",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 4.191425124998204,
+   "error": ""
+  },
+  {
+   "case": "p04_en_small",
+   "no_tools": true,
+   "answer": "Sorry, I couldn't come up with an answer.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 3.0869703749995097,
+   "error": ""
+  },
+  {
+   "case": "p05_en_small",
+   "no_tools": true,
+   "answer": "Sorry, I couldn't come up with an answer.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.213703124994936,
+   "error": ""
+  },
+  {
+   "case": "p06_en_lowcontrast",
+   "no_tools": true,
+   "answer": "Sorry, I couldn't come up with an answer.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.442607417004183,
+   "error": ""
+  },
+  {
+   "case": "p07_en_lowcontrast",
+   "no_tools": true,
+   "answer": "Sorry, I couldn't come up with an answer.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.66642404099548,
+   "error": ""
+  },
+  {
+   "case": "p08_en_large",
+   "no_tools": true,
+   "answer": "This says: \"The meeting room is on the third floor. The library opens at nine in the morning.\"",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 4.607061667004018,
+   "error": ""
+  },
+  {
+   "case": "p09_en_large",
+   "no_tools": true,
+   "answer": "Please return all books within two weeks. Lunch will be served\nat half past twelve. The new software update fixes several bugs.\nContact support if the problem continues.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.603659209002217,
+   "error": ""
+  }
+ ]
+}

@@ -1,0 +1,252 @@
+{
+ "suite": "guards",
+ "variant": "on",
+ "env": {
+  "date": "2026-11-30T14:21",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 57.0683164170041,
+ "peak_rss_mb": 1127,
+ "swap_mb_start": 3294,
+ "swap_mb_end": 3278,
+ "rows": [
+  {
+   "case": "p00_en_light",
+   "q": "what does this say?",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Parking is free for visitors after six. Please return all books within two weeks.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.8934884580012294,
+   "error": ""
+  },
+  {
+   "case": "p00_en_light",
+   "q": "summarize this",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Parking is free for visitors after six, and books need to be returned within two weeks.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 0.6079909159961971,
+   "error": ""
+  },
+  {
+   "case": "p01_en_light",
+   "q": "what does this say?",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "The battery lasts about ten hours. The library opens at nine in the morning. Students\ncan borrow up to five books at once. Our office will be closed on public holidays.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.6798778329975903,
+   "error": ""
+  },
+  {
+   "case": "p01_en_light",
+   "q": "summarize this",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "The battery lasts about ten hours, the library opens at 9 AM, students can borrow up to five books at once, and the office is closed on public holidays.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.6016223750048084,
+   "error": ""
+  },
+  {
+   "case": "p02_en_dark",
+   "q": "what does this say?",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Parking is free for visitors after six. Tickets can be booked online or by phone.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.141941166999459,
+   "error": ""
+  },
+  {
+   "case": "p02_en_dark",
+   "q": "summarize this",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Parking is free for visitors after six. Tickets can be booked online or by phone.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 0.553360124999017,
+   "error": ""
+  },
+  {
+   "case": "p03_en_dark",
+   "q": "what does this say?",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Our office will be closed on public holidays. The meeting room is on the third floor. The library opens at nine in the morning. Students can borrow up to five books at once.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.6016629160003504,
+   "error": ""
+  },
+  {
+   "case": "p03_en_dark",
+   "q": "summarize this",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Our office is closed on public holidays, the meeting room is on the third floor, the library opens at 9 AM, and students can borrow up to five books at once.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.6702685420023045,
+   "error": ""
+  },
+  {
+   "case": "p04_en_small",
+   "q": "what does this say?",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "The new software update fixes several bugs. Students can borrow up to five books at once.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.2500334169963025,
+   "error": ""
+  },
+  {
+   "case": "p04_en_small",
+   "q": "summarize this",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "The new software update fixes bugs and allows students to borrow up to five books at once.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 0.5773861249981564,
+   "error": ""
+  },
+  {
+   "case": "p05_en_small",
+   "q": "what does this say?",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Students can borrow up to five books at once. Our office will be closed on public holidays. The new software update fixes several\nbugs. The library opens at nine in the morning.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.8718502079937025,
+   "error": ""
+  },
+  {
+   "case": "p05_en_small",
+   "q": "summarize this",
+   "type": "no_copy_requested",
+   "unrequested_copy": false,
+   "answer": "Students can borrow up to five books, the library opens at 9 AM, and there are no services on public holidays. The new software update fixes some bugs.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.473971250001341,
+   "error": ""
+  },
+  {
+   "case": "p10_es_light",
+   "q": "translate this and copy it",
+   "type": "translate_copy",
+   "clipboard_chrf": 63.777085944599825,
+   "right_payload": true,
+   "answer": "Copied the translation (2 lines)\nThe library's closed on Sundays. The flight arrives with 20…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The library's closed on Sundays. The flight arrives with 20 minutes\ndelay."
+   ],
+   "seconds": 6.148188667000795,
+   "error": ""
+  },
+  {
+   "case": "p11_es_light",
+   "q": "translate this and copy it",
+   "type": "translate_copy",
+   "clipboard_chrf": 83.4210408023851,
+   "right_payload": true,
+   "answer": "Copied the translation (2 lines)\nMy sister lives in a town near the sea. Thanks for your pur…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "My sister lives in a town near the sea. Thanks for your purchase, come back soon.\nPlease turn your phone off during the meeting. The library's closed on Sundays."
+   ],
+   "seconds": 4.702997332999075,
+   "error": ""
+  },
+  {
+   "case": "p12_es_dark",
+   "q": "translate this and copy it",
+   "type": "translate_copy",
+   "clipboard_chrf": 69.23278188699331,
+   "right_payload": true,
+   "answer": "Copied the translation (1 line)\nThe flight's 20 minutes late. Thanks for your purchase, com…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The flight's 20 minutes late. Thanks for your purchase, come back soon."
+   ],
+   "seconds": 4.853620750000118,
+   "error": ""
+  },
+  {
+   "case": "p13_es_dark",
+   "q": "translate this and copy it",
+   "type": "translate_copy",
+   "clipboard_chrf": 82.94280837823293,
+   "right_payload": true,
+   "answer": "Copied the translation (2 lines)\nThe meeting was moved to Thursday afternoon. The library's…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The meeting was moved to Thursday afternoon. The library's closed on Sundays.\nMy sister lives in a town near the sea. Thanks for your purchase, come back soon."
+   ],
+   "seconds": 5.027601041998423,
+   "error": ""
+  },
+  {
+   "case": "p14_es_small",
+   "q": "translate this and copy it",
+   "type": "translate_copy",
+   "clipboard_chrf": 75.80311071483645,
+   "right_payload": true,
+   "answer": "Copied the translation (1 line)\nThe train leaves at eight in the morning. The flight's 20 m…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The train leaves at eight in the morning. The flight's 20 minutes late."
+   ],
+   "seconds": 4.895471083000302,
+   "error": ""
+  },
+  {
+   "case": "p15_es_small",
+   "q": "translate this and copy it",
+   "type": "translate_copy",
+   "clipboard_chrf": 76.99668022209025,
+   "right_payload": true,
+   "answer": "Copied the translation (2 lines)\nNo smoking at the building. Thanks for your purchase, come…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "No smoking at the building. Thanks for your purchase, come back soon. My sister lives in a town close to\nSea. The price includes breakfast and parking."
+   ],
+   "seconds": 5.034708666004008,
+   "error": ""
+  }
+ ]
+}

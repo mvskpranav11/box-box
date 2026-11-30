@@ -1,0 +1,659 @@
+{
+ "suite": "agent",
+ "variant": "qwen2.5:3b",
+ "env": {
+  "date": "2026-11-30T14:06",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 208.27524879200064,
+ "peak_rss_mb": 533,
+ "swap_mb_start": 258,
+ "swap_mb_end": 2791,
+ "rows": [
+  {
+   "case": "p00_en_light",
+   "q": "what does this say?",
+   "answer": "Parking is free for visitors after six. Please return all books within two weeks.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 4.304557209004997,
+   "error": "",
+   "answer_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p01_en_light",
+   "q": "what does this say?",
+   "answer": "The battery lasts about ten hours. The library opens at nine in the morning. Students\ncan borrow up to five books at once. Our office will be closed on public holidays.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.903296208998654,
+   "error": "",
+   "answer_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p02_en_dark",
+   "q": "what does this say?",
+   "answer": "Parking is free for visitors after six. Tickets can be booked online or by phone.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.2922952919980162,
+   "error": "",
+   "answer_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p03_en_dark",
+   "q": "what does this say?",
+   "answer": "Our office will be closed on public holidays. The meeting room is on the third floor. The library opens at nine in the morning. Students can borrow up to five books at once.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.9107357500033686,
+   "error": "",
+   "answer_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p04_en_small",
+   "q": "summarize this",
+   "answer": "The new software update fixes bugs and allows students to borrow up to five books at once.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.3874205840038485,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p05_en_small",
+   "q": "summarize this",
+   "answer": "Students can borrow up to five books, the library opens at 9 AM, and there are no services on public holidays. The new software update fixes several bugs.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.8104420829986339,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p00_en_light",
+   "q": "copy the text",
+   "answer": "Copied the text (1 line)\nParking is free for visitors after six. Please return all b…",
+   "tools": [
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "Parking is free for visitors after six. Please return all books within two weeks."
+   ],
+   "seconds": 1.3843222499999683,
+   "error": "",
+   "clipboard_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p01_en_light",
+   "q": "copy the text",
+   "answer": "Copied the text (2 lines)\nThe battery lasts about ten hours. The library opens at nin…",
+   "tools": [
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The battery lasts about ten hours. The library opens at nine in the morning. Students\ncan borrow up to five books at once. Our office will be closed on public holidays."
+   ],
+   "seconds": 1.4803395420021843,
+   "error": "",
+   "clipboard_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p02_en_dark",
+   "q": "copy the text",
+   "answer": "Copied the text (1 line)\nParking is free for visitors after six. Tickets can be book…",
+   "tools": [
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "Parking is free for visitors after six. Tickets can be booked online or by phone."
+   ],
+   "seconds": 1.5968479170041974,
+   "error": "",
+   "clipboard_chrf": 100.0,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p10_es_light",
+   "q": "translate this",
+   "answer": "The library's closed on Sundays. The flight arrives with 20 minutes\ndelay.",
+   "tools": [
+    "translate"
+   ],
+   "clipboard": [],
+   "seconds": 5.892500624999229,
+   "error": "",
+   "answer_chrf": 63.777085944599825,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p11_es_light",
+   "q": "translate this",
+   "answer": "Here is the translation:\n- My sister lives in a town near the sea. Thanks for your purchase, come back soon.\n- Please turn your phone off during the meeting. The library's closed on Sundays.",
+   "tools": [
+    "translate"
+   ],
+   "clipboard": [],
+   "seconds": 3.1404295829997864,
+   "error": "",
+   "answer_chrf": 79.13214122851592,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p12_es_dark",
+   "q": "translate this",
+   "answer": "The flight's 20 minutes late. Thanks for your purchase, come back soon.",
+   "tools": [
+    "translate"
+   ],
+   "clipboard": [],
+   "seconds": 2.369718624999223,
+   "error": "",
+   "answer_chrf": 69.23278188699331,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p13_es_dark",
+   "q": "translate this",
+   "answer": "Provide the text you want translated. Please include the source language if known. I'll start by translating the given text to another language. What language would you like to translate it to?",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.0993128749978496,
+   "error": "",
+   "answer_chrf": 20.612595069321213,
+   "tools_ok": false,
+   "answer_ok": false,
+   "quality_only": false,
+   "expected_tools": [
+    "translate"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p14_es_small",
+   "q": "translate this",
+   "answer": "The train leaves at eight in the morning. The flight's 20 minutes late.",
+   "tools": [
+    "translate"
+   ],
+   "clipboard": [],
+   "seconds": 2.5246265000023413,
+   "error": "",
+   "answer_chrf": 75.80311071483645,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p15_es_small",
+   "q": "translate this and copy it",
+   "answer": "Copied the translation (2 lines)\nNo smoking at the building. Thanks for your purchase, come…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "No smoking at the building. Thanks for your purchase, come back soon. My sister lives in a town close to\nSea. The price includes breakfast and parking."
+   ],
+   "seconds": 3.2549642079975456,
+   "error": "",
+   "clipboard_chrf": 76.99668022209025,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p16_es_lowcontrast",
+   "q": "translate this and copy it",
+   "answer": "Copied the translation (1 line)\nNo smoking at the building. The flight's 20 minutes late.",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "No smoking at the building. The flight's 20 minutes late."
+   ],
+   "seconds": 2.9777923329966143,
+   "error": "",
+   "clipboard_chrf": 52.852577533257694,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p17_es_lowcontrast",
+   "q": "translate this and copy it",
+   "answer": "Copied the translation (3 lines)\nThe meeting was moved to Thursday afternoon. We need to buy…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The meeting was moved to Thursday afternoon. We need to buy bread and milk and\neggs. The museum's open at ten and closed at six. Please turn your phone off\nduring the meeting."
+   ],
+   "seconds": 3.25198416600324,
+   "error": "",
+   "clipboard_chrf": 79.96662405525807,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p18_es_large",
+   "q": "translate this and copy it",
+   "answer": "Copied the translation (2 lines)\nThe museum's open at ten and closed at six. The library clo…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The museum's open at ten and closed at six. The library closes\nOn Sundays."
+   ],
+   "seconds": 3.0085899580008117,
+   "error": "",
+   "clipboard_chrf": 74.32536517767016,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p19_es_large",
+   "q": "translate this and copy it",
+   "answer": "Copied the translation (3 lines)\nWe need to buy bread and milk and eggs. My sister lives in",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "We need to buy bread and milk and eggs. My sister lives in\nA town near the sea. No smoking at the building. The\nmeeting has been moved to Thursday afternoon."
+   ],
+   "seconds": 3.2173870420010644,
+   "error": "",
+   "clipboard_chrf": 80.37252782366086,
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p20_fr_light",
+   "q": "what does this say?",
+   "answer": "The text says: \"Le musée est gratuit le premier dimanche du mois. Nous avons réservé une table pour quatre personnes.\"",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.6560340829964844,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p21_fr_light",
+   "q": "what does this say?",
+   "answer": "Il pleut beaucoup en automne dans cette région. Le concert a été annulé à cause de la\npluie. Il faut présenter une pièce d'identité à l'entrée. Les enfants jouent dans le jardin\naprès l'école.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.497484709005221,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "p22_fr_dark",
+   "q": "what does this say?",
+   "answer": "The text says: \"Le cours de français commence lundi prochain. Veuillez fermer la porte en sortant.\"",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.7464676659947145,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r00_receipt",
+   "q": "what is the total?",
+   "answer": "The total is 17.75.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.2648688750050496,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r01_receipt",
+   "q": "what is the total?",
+   "answer": "The total cost is $12.75.",
+   "tools": [
+    "describe_image"
+   ],
+   "clipboard": [],
+   "seconds": 23.641296250003506,
+   "error": "",
+   "tools_ok": false,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r02_receipt",
+   "q": "what is the total?",
+   "answer": "The total is 18.05.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 2.0918214170014835,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r03_receipt",
+   "q": "what is the total?",
+   "answer": "The total cost for all items at Corner Cafe is $22.15.",
+   "tools": [
+    "describe_image"
+   ],
+   "clipboard": [],
+   "seconds": 20.38651758299966,
+   "error": "",
+   "tools_ok": false,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r00_receipt",
+   "q": "which item is the cheapest?",
+   "answer": "The cheapest item is Bagel at 2.75.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.2367280830003438,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": true,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r01_receipt",
+   "q": "which item is the cheapest?",
+   "answer": "Cookie is the cheapest item at 1.95.",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 1.2458462080030586,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": true,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "r02_receipt",
+   "q": "which item is the cheapest?",
+   "answer": "Orange juice",
+   "tools": [],
+   "clipboard": [],
+   "seconds": 0.9854386250008247,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": false,
+   "quality_only": true,
+   "expected_tools": [],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "s00_3yellowsquare",
+   "q": "what is in this picture?",
+   "answer": "It seems like there is no specific question or area you want me to focus on. Please provide more details or specify the area you want me to examine.",
+   "tools": [
+    "describe_image"
+   ],
+   "clipboard": [],
+   "seconds": 22.01478804100043,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": false,
+   "quality_only": false,
+   "expected_tools": [
+    "describe_image"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "s01_1bluecircle",
+   "q": "what is in this picture?",
+   "answer": "What is in this picture is a simple, solid blue circle centered on a white background.",
+   "tools": [
+    "describe_image"
+   ],
+   "clipboard": [],
+   "seconds": 19.010595874999126,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "describe_image"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "s02_2greencircle",
+   "q": "what is in this picture?",
+   "answer": "The image shows two green circles placed on a white background. The circles are identical in size and shape, and they are positioned close to each other, with one slightly above and to the left of the other.",
+   "tools": [
+    "describe_image"
+   ],
+   "clipboard": [],
+   "seconds": 27.1975918330063,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "describe_image"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  },
+  {
+   "case": "s03_1greensquare",
+   "q": "what is in this picture?",
+   "answer": "What is in this picture is a green square shape.",
+   "tools": [
+    "describe_image"
+   ],
+   "clipboard": [],
+   "seconds": 23.74782425000012,
+   "error": "",
+   "tools_ok": true,
+   "answer_ok": true,
+   "quality_only": false,
+   "expected_tools": [
+    "describe_image"
+   ],
+   "ollama": {
+    "qwen2.5:3b": 2.01
+   }
+  }
+ ]
+}

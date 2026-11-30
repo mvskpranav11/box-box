@@ -16,6 +16,10 @@ once, to download the models.
 
 ---
 
+**Benchmark:** on an 8 GB laptop, short-choice tool schemas made "translate and copy" 2.8× faster
+with 100% correct copies (vs 17%), OCR tuning cut character errors from 3.0% to 0.04%, and the 3B
+agent beat the 7B. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
 ## 1. Requirements
 
 - macOS 13+ or Windows 10/11
@@ -164,6 +168,10 @@ accuracy, tools used and time per request, and writes `eval/report.md`:
 
 Only some cases: `--actions copy,translate` or `--ids spanish`. Add your own screenshots by putting
 the image in `eval/` and adding a case to `eval/cases.json`.
+
+Full benchmark (models, OCR, design ablations, charts): see [docs/BENCHMARK.md](docs/BENCHMARK.md)
+(`pip install -r requirements-dev.txt`, then `scripts/make_bench.py`, `scripts/benchmark.py`,
+`scripts/plot_benchmark.py`).
 
 macOS-only checks without microphone/speakers: `scripts/run_voice_check.py` (speech-to-text) and
 `scripts/run_tts_check.py` (spoken-reply timing).

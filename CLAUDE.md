@@ -181,6 +181,13 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   capture test). Commit email = GitHub noreply (history rewritten before first push; local
   backup branch `backup-before-email-rewrite`, never pushed). CI covers unit tests only — the
   live hotkey/capture/voice/TTS on Windows are still hand-untested.
+- Phase 9 (benchmark): `scripts/make_bench.py` (72 generated images, seed 7, committed),
+  `scripts/bench_metrics.py` (CER, chrF, pure), `scripts/benchmark.py` (suites ocr/translate/agent/
+  vision/schema/guards/readtext, one process per variant, cached in bench/results, `--rescore`),
+  `scripts/plot_benchmark.py` (matplotlib, requirements-dev.txt; dataviz palette slot 1 = shipped),
+  `docs/BENCHMARK.md` (write-up). `agent.AgentOptions` (short_schemas/guards/offer_read_text) exist
+  only for ablations; defaults = shipped behaviour. Copy "right payload" = whole translation
+  (closer to EN ref than to source, ≥60% of ref length); translation quality scored separately.
 - Tray icon drawn in code (template image on macOS); no binary asset.
 - Log redaction of `sk-ant-…` strings kept from the earlier build (harmless safety net).
 - Phase 1 was first built for a cloud (Anthropic) brief; reworked to offline Ollama — API key,
@@ -198,6 +205,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
   README steps → 268 tests pass, app starts/quits.
 - All phases of the brief are done. Open items: live Windows run untested (unit tests green in CI);
   peak RAM ~4.1–4.4 GB with qwen2.5vl (moondream ~2.5 GB).
-- Phase 8 (CI): built, awaiting approval. First run green on all 4 jobs.
-- Roadmap agreed: 9 MCP server, 10 benchmark + write-up, 11 smaller add-ons (table→CSV, diagram,
-  demo GIF, voice per language, more OCR scripts).
+- Phase 8 (CI): approved.
+- MCP server: dropped by the user.
+- Phase 9 (benchmark + write-up): built, awaiting approval.
+- Next: smaller add-ons (table→CSV, architecture diagram, demo GIF, voice per language, more OCR
+  scripts).

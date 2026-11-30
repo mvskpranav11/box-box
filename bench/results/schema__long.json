@@ -1,0 +1,109 @@
+{
+ "suite": "schema",
+ "variant": "long",
+ "env": {
+  "date": "2026-11-30T14:20",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 100.45903095899848,
+ "peak_rss_mb": 1401,
+ "swap_mb_start": 3326,
+ "swap_mb_end": 3294,
+ "rows": [
+  {
+   "case": "p40_es_light",
+   "answer": "Copied the text (1 line)\nEl vuelo llega con veinte minutos de retraso. Por favor, ap…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "El vuelo llega con veinte minutos de retraso. Por favor, apague su teléfono durante la reunión. Necesitamos comprar pan, leche y huevos. La farmacia está a la derecha del banco. El tren sale a las ocho de la mañana. La biblioteca cierra los domingos. El museo abre a las diez y cierra a las seis. Mi hermana vive en una ciudad cerca del mar."
+   ],
+   "seconds": 14.486526125001546,
+   "error": "",
+   "clipboard_chrf": 21.657296505196054,
+   "ok": false
+  },
+  {
+   "case": "p41_es_light",
+   "answer": "Copied the text (1 line)\nEl vuelo llega con veinte minutos de retraso. La farmacia e…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "El vuelo llega con veinte minutos de retraso. La farmacia está a la derecha del banco. La reunión se ha cambiado al jueves por la tarde. Por favor, apague su teléfono durante la reunión. El tren sale a las ocho de la mañana. El museo abre a las diez y cierra a las seis. Gracias por su compra, vuelva pronto."
+   ],
+   "seconds": 16.935522249994392,
+   "error": "",
+   "clipboard_chrf": 19.05455176994771,
+   "ok": false
+  },
+  {
+   "case": "p42_fr_light",
+   "answer": "Copied the text (1 line)\nThe concert was cancelled because of the rain.",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The concert was cancelled because of the rain."
+   ],
+   "seconds": 5.972441542005981,
+   "error": "",
+   "clipboard_chrf": 16.25434437515288,
+   "ok": false
+  },
+  {
+   "case": "p43_fr_light",
+   "answer": "Please close the door when you leave. Le concert a été annulé à cause de la pluie. Il faut présenter une pièce d'identité à l'entrée. Nous avons réservé une table pour quatre personnes. Le magasin ouvre à neuf heures.",
+   "tools": [
+    "translate",
+    "translate",
+    "translate",
+    "translate"
+   ],
+   "clipboard": [],
+   "seconds": 34.073998541003675,
+   "error": "",
+   "clipboard_chrf": 0.0,
+   "ok": false
+  },
+  {
+   "case": "p44_de_light",
+   "answer": "Copied the text (1 line)\nThe food at this restaurant is very good. Thank you for you…",
+   "tools": [
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The food at this restaurant is very good. Thank you for your help."
+   ],
+   "seconds": 6.401138790999539,
+   "error": "",
+   "clipboard_chrf": 23.659637312862802,
+   "ok": false
+  },
+  {
+   "case": "p45_de_light",
+   "answer": "Copied the text (1 line)\nThe doctor has no consultation today. The shop is closed on…",
+   "tools": [
+    "translate",
+    "translate",
+    "copy_to_clipboard"
+   ],
+   "clipboard": [
+    "The doctor has no consultation today. The shop is closed on Sunday. The food at this restaurant is very good. The library opens at nine o’clock. In winter we often go to the mountains. The concert begins at eight o’clock."
+   ],
+   "seconds": 18.791383416995814,
+   "error": "",
+   "clipboard_chrf": 63.012878695799486,
+   "ok": true
+  }
+ ]
+}

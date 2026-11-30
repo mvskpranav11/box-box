@@ -1,0 +1,306 @@
+{
+ "suite": "translate",
+ "variant": "argos",
+ "env": {
+  "date": "2026-11-30T14:03",
+  "os": "Darwin 27.0.0",
+  "machine": "Apple M3",
+  "ram_gb": 8,
+  "python": "3.13.0",
+  "ollama": "0.40.17"
+ },
+ "wall_seconds": 9.505169458003365,
+ "peak_rss_mb": 872,
+ "swap_mb_start": 258,
+ "swap_mb_end": 258,
+ "rows": [
+  {
+   "case": "p10_es_light",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 63.777085944599825,
+   "seconds": 2.52067554200039,
+   "output": "The library's closed on Sundays. The flight arrives with 20 minutes\ndelay."
+  },
+  {
+   "case": "p11_es_light",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 83.4210408023851,
+   "seconds": 0.15966491700237384,
+   "output": "My sister lives in a town near the sea. Thanks for your purchase, come back soon.\nPlease turn your phone off during the meeting. The library's closed on Sundays."
+  },
+  {
+   "case": "p12_es_dark",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 69.23278188699331,
+   "seconds": 0.08348533399839653,
+   "output": "The flight's 20 minutes late. Thanks for your purchase, come back soon."
+  },
+  {
+   "case": "p13_es_dark",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 82.94280837823293,
+   "seconds": 0.1621936250012368,
+   "output": "The meeting was moved to Thursday afternoon. The library's closed on Sundays.\nMy sister lives in a town near the sea. Thanks for your purchase, come back soon."
+  },
+  {
+   "case": "p14_es_small",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 75.80311071483645,
+   "seconds": 0.08278683400567388,
+   "output": "The train leaves at eight in the morning. The flight's 20 minutes late."
+  },
+  {
+   "case": "p15_es_small",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 76.99668022209025,
+   "seconds": 0.15866812499734806,
+   "output": "No smoking at the building. Thanks for your purchase, come back soon. My sister lives in a town close to\nSea. The price includes breakfast and parking."
+  },
+  {
+   "case": "p16_es_lowcontrast",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 52.852577533257694,
+   "seconds": 0.08584454100491712,
+   "output": "No smoking at the building. The flight's 20 minutes late."
+  },
+  {
+   "case": "p17_es_lowcontrast",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 79.96662405525807,
+   "seconds": 0.21145754200551892,
+   "output": "The meeting was moved to Thursday afternoon. We need to buy bread and milk and\neggs. The museum's open at ten and closed at six. Please turn your phone off\nduring the meeting."
+  },
+  {
+   "case": "p18_es_large",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 74.32536517767016,
+   "seconds": 0.10845066599722486,
+   "output": "The museum's open at ten and closed at six. The library closes\nOn Sundays."
+  },
+  {
+   "case": "p19_es_large",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 80.37252782366086,
+   "seconds": 0.1939238330014632,
+   "output": "We need to buy bread and milk and eggs. My sister lives in\nA town near the sea. No smoking at the building. The\nmeeting has been moved to Thursday afternoon."
+  },
+  {
+   "case": "p20_fr_light",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 93.06224144255178,
+   "seconds": 0.18444979199557565,
+   "output": "The museum is free on the first Sunday of the month. We booked a table\nfor four people."
+  },
+  {
+   "case": "p21_fr_light",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 75.46275244315571,
+   "seconds": 0.20729033300449373,
+   "output": "It rains a lot in the autumn in this area. The concert was cancelled because of the\nrain. You have to present identification at the entrance. Children play in the garden\nAfter school."
+  },
+  {
+   "case": "p22_fr_dark",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 89.24540269285917,
+   "seconds": 0.07510924999951385,
+   "output": "The French course starts next Monday. Please close the door when you leave."
+  },
+  {
+   "case": "p23_fr_dark",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 69.51032147754964,
+   "seconds": 0.20258849999663653,
+   "output": "Children play in the garden after school. The store opens at nine. He\nrains a lot in autumn in this region. You have to present an ID.\nAt the entrance."
+  },
+  {
+   "case": "p24_fr_small",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 100.0,
+   "seconds": 0.08031458299956284,
+   "output": "The French course starts next Monday. The concert was cancelled because of the rain."
+  },
+  {
+   "case": "p25_fr_small",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 96.92586095132711,
+   "seconds": 0.1854855839992524,
+   "output": "The French course starts next Monday. The bakery sells fresh bread every morning. The museum is free the first\nSunday of the month. My brother works in a hospital."
+  },
+  {
+   "case": "p26_fr_lowcontrast",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 71.38429060113863,
+   "seconds": 0.10490941599709913,
+   "output": "It rains a lot in the autumn in this area. We booked a table for four.\npeople."
+  },
+  {
+   "case": "p27_fr_lowcontrast",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 84.88249883608324,
+   "seconds": 0.1797968340033549,
+   "output": "The concert was cancelled because of the rain. My brother works in a hospital. It rains\nmany in autumn in this region. The store opens at nine."
+  },
+  {
+   "case": "p28_fr_large",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 92.75209433662967,
+   "seconds": 0.10937633299909066,
+   "output": "The concert was cancelled because of the rain. We booked\na table for four people."
+  },
+  {
+   "case": "p29_fr_large",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 91.21270219103539,
+   "seconds": 0.19756633399811108,
+   "output": "The bakery sells fresh bread every morning. My brother\nworks in a hospital. The museum is free the first\nSunday of the month. We booked a table for four.\npeople."
+  },
+  {
+   "case": "p30_de_light",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 50.522127348204954,
+   "seconds": 0.23835270799463615,
+   "output": "The doctor has no consultation today. The concert begins at twenty\nClock."
+  },
+  {
+   "case": "p31_de_light",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 98.32897508180778,
+   "seconds": 0.20233604199893307,
+   "output": "The train leaves at eight o'clock. In winter we often go to the mountains. My sister\nHe has been learning Spanish for two years. The shop is closed on Sunday."
+  },
+  {
+   "case": "p32_de_dark",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 100.0,
+   "seconds": 0.09194820799893932,
+   "output": "Please close the window. In winter we often go to the mountains."
+  },
+  {
+   "case": "p33_de_dark",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 73.71394902418398,
+   "seconds": 0.1840973330035922,
+   "output": "We will meet in front of the station tomorrow. The food at this restaurant is very good. The\nBusiness is closed on Sunday. Thank you for your help."
+  },
+  {
+   "case": "p34_de_small",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 78.91510430525314,
+   "seconds": 0.10417325000162236,
+   "output": "The doctor has no consultation today. In winter we often go to the mountains."
+  },
+  {
+   "case": "p35_de_small",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 80.81632632902179,
+   "seconds": 0.2000769170044805,
+   "output": "The shop is closed on Sunday. In winter we often go to the mountains. The doctor today has no\nConsultation time. The library opens at nine o’clock."
+  },
+  {
+   "case": "p36_de_lowcontrast",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 75.68283352543085,
+   "seconds": 0.0890077919975738,
+   "output": "The shop is closed on Sunday. The doctor has no consultation today."
+  },
+  {
+   "case": "p37_de_lowcontrast",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 78.90552820678768,
+   "seconds": 0.19660820799617795,
+   "output": "The food at this restaurant is very good. The doctor has no consultation today.\nMy sister has been learning Spanish for two years. The concert begins at eight o’clock."
+  },
+  {
+   "case": "p38_de_large",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 88.76817694305096,
+   "seconds": 0.09995116700156359,
+   "output": "The shop is closed on Sunday. Please close this\nwindows."
+  },
+  {
+   "case": "p39_de_large",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 61.21194181330913,
+   "seconds": 0.22479983300581807,
+   "output": "The shop is closed on Sunday. We will meet tomorrow\nthe station. The concert begins at eight o’clock. The train is moving\n8 o'clock off."
+  },
+  {
+   "case": "p40_es_light",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 76.76841547280871,
+   "seconds": 0.4006629579962464,
+   "output": "The flight's 20 minutes late. Please turn your phone off\nduring the meeting. We need to buy bread and milk and eggs. The pharmacy\nThat's right of the bench. The train leaves at eight in the morning. The\nlibrary closes on Sundays. The museum's open at ten and closed at six.\nMy sister lives in a town "
+  },
+  {
+   "case": "p41_es_light",
+   "lang": "es",
+   "detected": "es",
+   "chrf": 67.28318513382806,
+   "seconds": 0.39491420799458865,
+   "output": "The flight's 20 minutes late. The pharmacy's right at the bench. The meeting\nIt's been moved to Thursday afternoon. Please turn your phone off during the meeting. The train\nHe's out at 8: 00. The museum's open at ten and closed at six. Thanks for your purchase,\nBe back soon. We need to buy bread and"
+  },
+  {
+   "case": "p42_fr_light",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 88.83003856027176,
+   "seconds": 0.37895783400017535,
+   "output": "Children play in the garden after school. The concert was cancelled because of the\nrain. My brother works in a hospital. It rains a lot in autumn in this\nregion. The museum is free on the first Sunday of the month. The French course\nstarts next Monday. The train to Paris departs from dock number thr"
+  },
+  {
+   "case": "p43_fr_light",
+   "lang": "fr",
+   "detected": "fr",
+   "chrf": 73.08646749590389,
+   "seconds": 0.38819158299884293,
+   "output": "It rains a lot in the autumn in this area. The train to Paris departs from the dock\nNumber three. The museum is free on the first Sunday of the month. Please close the\ndoor on the way out. The concert was cancelled because of the rain. We have to present a play.\nI.D. at the entrance. We booked a tab"
+  },
+  {
+   "case": "p44_de_light",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 84.58025717166694,
+   "seconds": 0.40704537500278093,
+   "output": "The train leaves at eight o'clock. Please wait here until your name is called. The\nBusiness is closed on Sunday. The library opens at nine o’clock. Please\nClose the window. The concert begins at eight o’clock. The food in this\nThe restaurant is very good. Thank you for your help."
+  },
+  {
+   "case": "p45_de_light",
+   "lang": "de",
+   "detected": "de",
+   "chrf": 84.12413087302862,
+   "seconds": 0.39829816600104095,
+   "output": "We will meet in front of the station tomorrow. Please wait here until your name is called.\nThe doctor has no consultation today. The shop is closed on Sunday. The food in\nThis restaurant is very good. The library opens at nine o’clock. In winter we often go to\nthe mountains. The concert begins at ei"
+  }
+ ]
+}
