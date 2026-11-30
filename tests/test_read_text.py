@@ -95,8 +95,11 @@ def test_script_registry_and_params():
     assert url.endswith(script_model_key("cyrillic") + ".onnx") and len(sha) == 64
     base = ocr_params("default", None)
     assert "Rec.model_path" not in base and base["Global.use_cls"] is False
-    p = ocr_params("korean", __import__("pathlib").Path("/m/k.onnx"))
-    assert p["Rec.model_path"] == "/m/k.onnx" and p["Rec.lang_type"].value == "korean"
+    from pathlib import Path
+
+    model = Path("/m/k.onnx")
+    p = ocr_params("korean", model)
+    assert p["Rec.model_path"] == str(model) and p["Rec.lang_type"].value == "korean"  # OS-native separators
 
 
 def test_engine_falls_back_when_script_model_missing(tmp_path, monkeypatch):
