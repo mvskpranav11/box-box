@@ -379,7 +379,7 @@ def main() -> int:
     app.setApplicationName("BOX BOX")
     app.setQuitOnLastWindowClosed(False)
     # Ctrl+C must work from the first second: a cold first start can take ~15-20 s, and a
-    # handler installed only after startup lost an early Ctrl+C (found in the fresh-clone test).
+    # handler installed only after startup would miss a Ctrl+C pressed while it starts.
     running: list[BoxBoxApp] = []
     early_quit: list[bool] = []
     sigint_timer = install_sigint_handler(  # noqa: F841 - keep alive

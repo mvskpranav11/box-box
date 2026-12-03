@@ -74,13 +74,13 @@ class Services:
     make_session: Callable[[Any, Any], Session]  # (Capture, Rect | None) -> Session
     download_pack: Callable[[str, str, TaskIO], str]  # (source, target, io) -> status line
     after_download: Callable[[], None]  # e.g. reload Argos' language list
-    # Voice (Phase 5). None = voice off (e.g. in older tests).
+    # Voice input. None = voice off (e.g. tests that don't exercise it).
     recorder: Any = None  # voice_input.Recorder
     transcriber: Any = None  # voice_input.Transcriber
     mic_available: Callable[[], bool] = field(default=lambda: False)
     speech_model_present: Callable[[], bool] = field(default=lambda: True)
     download_speech_model: Callable[[TaskIO], str] | None = None
-    speaker: Any = None  # tts.Speaker (Phase 6); None = no spoken reply
+    speaker: Any = None  # tts.Speaker; None = no spoken reply
 
 
 SETUP_ERROR_MARKERS = ("Ollama is not running", "Ollama stopped responding", "is not installed. Run: ollama pull")

@@ -30,8 +30,8 @@ OCR_PARAMS: dict[str, Any] = {
     "Global.use_cls": False,
 }
 NO_TEXT = "No text found in this area"
-PROSE_WIDTH_RATIO = 5.0
-SHORT_TEXT_MIN_SCORE = 0.9  # 1-2 char detections below this were shapes in testing (a door -> "1")  # a "prose" segment is at least this many line-heights wide
+PROSE_WIDTH_RATIO = 5.0  # a "prose" segment is at least this many line-heights wide
+SHORT_TEXT_MIN_SCORE = 0.9  # 1-2 char detections below this were shapes in testing (a door -> "1")
 MAX_CUT_DEPTH = 8
 
 

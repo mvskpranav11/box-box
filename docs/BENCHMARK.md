@@ -5,7 +5,7 @@ design decisions actually matter? This page measures BOX BOX's OCR, translation,
 image models, and **ablates three design decisions** by turning each one off.
 
 **Machine:** Apple M3, 8 GB RAM, macOS 27 · Python 3.13 · Ollama 0.40 · run 2026-11-30.
-Raw results: [`bench/results/`](../bench/results/) · generated tables: [`benchmark/results.md`](benchmark/results.md).
+Raw results: [`bench/results/`](../bench/results/) (charts and tables regenerate with `scripts/plot_benchmark.py`).
 
 ## Headline results
 

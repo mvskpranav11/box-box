@@ -1,7 +1,7 @@
 """Answer bubble: a live step line ("Reading text…"), the streamed answer, a Copy button, an
 optional offer button (e.g. "Describe" when no text was found, "Download" for a missing language
-pack, with a progress bar) and a question box (Ask / follow-ups; Enter sends) with a mic button
-(enabled in Phase 5). `place_bubble` is pure placement math (unit-tested).
+pack, with a progress bar), a question box (Ask / follow-ups; Enter sends), a push-to-talk mic
+button and the spoken-reply toggle. `place_bubble` is pure placement math (unit-tested).
 """
 
 from __future__ import annotations

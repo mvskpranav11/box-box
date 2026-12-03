@@ -1,6 +1,6 @@
 """Chip panel shown next to the selection: [Copy text] [Translate] [Describe] [Ask].
 
-`place_panel` is pure placement math (unit-tested). Ask is disabled until Phase 4.
+`place_panel` is pure placement math (unit-tested). Ask opens the question box in the bubble.
 """
 
 from __future__ import annotations

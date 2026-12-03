@@ -1,4 +1,4 @@
-"""Generate the 5 sample screenshots in samples/ (Retina-style, scale 2) + samples.json.
+"""Generate the sample screenshots in samples/ (Retina-style, scale 2) used by eval/cases.json.
 
 Run once: .venv/bin/python scripts/make_samples.py   (the PNGs are committed)
 """
@@ -136,8 +136,6 @@ def main() -> int:
     OUT.mkdir(exist_ok=True)
     samples = [english_paragraph(), spanish_text(), french_menu(), two_columns(), picture_no_text(),
                french_long_paragraph()]
-    meta = {"scale": SCALE, "logical_size": list(LOGICAL), "samples": samples}
-    (OUT / "samples.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Wrote {len(samples)} samples to {OUT}")
     return 0
 

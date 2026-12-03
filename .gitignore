@@ -10,3 +10,7 @@ samples/car.png
 
 # local AI-assistant working notes (kept on this machine, not published)
 CLAUDE.md
+
+# generated outputs (recreated by scripts/eval.py and scripts/plot_benchmark.py)
+eval/report.md
+docs/benchmark/results.md

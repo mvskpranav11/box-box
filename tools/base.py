@@ -73,7 +73,7 @@ class Engines:
     ocr: OcrEngineLike
     translator: TranslatorLike
     vision: VisionLike
-    llm: Any = None  # llm.ChatProvider (Phase 4)
+    llm: Any = None  # llm.ChatProvider (the agent's model)
 
 
 @dataclass(frozen=True)
@@ -132,7 +132,7 @@ class Session:
 
 
 class Tool(ABC):
-    """A tool the chips (and in Phase 4 the agent) can call."""
+    """A tool the chips and the agent can call."""
 
     name: str = ""
     description: str = ""

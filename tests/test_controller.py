@@ -607,7 +607,7 @@ def test_no_speaker_hides_toggle(qtbot):
     assert not r.overlay.bubble.voice.isVisibleTo(r.overlay.bubble)
 
 
-# ---------- error cases (Phase 7 audit) ----------
+# ---------- error cases ----------
 
 from controller import is_setup_error  # noqa: E402
 
